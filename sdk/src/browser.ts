@@ -37,8 +37,9 @@ export interface SendCodeOptions {
 
 export interface SignInUrlOptions {
   /**
-   * Where the visitor comes back to: a path on this app that starts with one
-   * `/`. Defaults to the page they are on.
+   * Where the visitor comes back to: a path inside this app that starts with
+   * one `/` (relative to `base` when the app is served under one). Defaults to
+   * the page they are on.
    */
   returnTo?: string
   /** Start with this provider instead of showing the choices. */
@@ -77,7 +78,8 @@ export interface BrowserAuth {
   sendCode: (email: string, options?: SendCodeOptions) => Promise<void>
   /**
    * Signs the visitor in with the code from the e-mail. `signedIn` is false
-   * for a wrong, used or expired code.
+   * for a wrong, used or expired code, and for anything that is not six digits
+   * (no request is made for that).
    */
   verifyCode: (email: string, code: string) => Promise<{ signedIn: boolean }>
   /** Who is signed in. For display only: the server decides with `identity()`. */
@@ -92,14 +94,21 @@ export interface BrowserAuth {
 }
 
 const PREFIX = '/_marcapony'
+const CODE = /^\d{6}$/
 
 function isReturnPath(value: string): boolean {
   return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
 }
 
-function currentPath(): string {
+/** The page the visitor is on, as a path inside the app (without `base`). */
+function currentPath(base: string): string {
   if (typeof location === 'undefined') return '/'
-  return `${location.pathname}${location.search}`
+  const { pathname, search } = location
+  const inside =
+    base && (pathname === base || pathname.startsWith(`${base}/`))
+      ? pathname.slice(base.length) || '/'
+      : pathname
+  return `${inside}${search}`
 }
 
 /** The helpers for an app served under `base`. Most apps use the ready-made `auth`. */
@@ -148,7 +157,9 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     },
 
     verifyCode: async (email, code) => {
-      const response = await call('POST', 'email-code/verify', { email, code })
+      const digits = code.trim()
+      if (!CODE.test(digits)) return { signedIn: false }
+      const response = await call('POST', 'email-code/verify', { email, code: digits })
       if (response.status === 401) return { signedIn: false }
       if (!response.ok) refuse(response, 'email-code/verify')
       const body = (await response.json()) as { signedIn?: unknown }
@@ -177,7 +188,7 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     },
 
     signInUrl: (options) => {
-      const returnTo = options?.returnTo ?? currentPath()
+      const returnTo = options?.returnTo ?? currentPath(base)
       if (!isReturnPath(returnTo)) {
         throw new TypeError('returnTo must be a path on this app that starts with one "/"')
       }

@@ -9,12 +9,13 @@ import { signInProblems } from '../sign-in'
 describe('signInProblems', () => {
   it('accepts a file without the fields', () => {
     expect(signInProblems({})).toEqual([])
-    expect(signInProblems({ placement: 'public' })).toEqual([])
+    expect(signInProblems({ manifest: 2, placement: 'public' })).toEqual([])
   })
 
   it('accepts optional sign-in and a full screen on a portal app', () => {
     expect(
       signInProblems({
+        manifest: 2,
         placement: 'portal',
         signIn: 'optional',
         signInScreen: {
@@ -29,26 +30,34 @@ describe('signInProblems', () => {
   })
 
   it('leaves an omitted placement to the platform', () => {
-    expect(signInProblems({ signIn: 'optional' })).toEqual([])
+    expect(signInProblems({ manifest: 2, signIn: 'optional' })).toEqual([])
   })
 
   it('refuses the fields on a public app', () => {
-    expect(signInProblems({ placement: 'public', signIn: 'optional' })).toEqual([
+    expect(signInProblems({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
       'signIn needs "placement": "portal"',
     ])
-    expect(signInProblems({ placement: 'public', signInScreen: {} })).toEqual([
+    expect(signInProblems({ manifest: 2, placement: 'public', signInScreen: {} })).toEqual([
       'signInScreen needs "placement": "portal"',
     ])
   })
 
+  it('refuses the fields in the first format, which cannot carry them', () => {
+    expect(signInProblems({ placement: 'portal', signIn: 'optional', signInScreen: {} })).toEqual([
+      'signIn needs "manifest": 2',
+      'signInScreen needs "manifest": 2',
+    ])
+  })
+
   it('refuses an unknown mode', () => {
-    expect(signInProblems({ placement: 'portal', signIn: 'never' })).toEqual([
+    expect(signInProblems({ manifest: 2, placement: 'portal', signIn: 'never' })).toEqual([
       'signIn is "required" or "optional"',
     ])
   })
 
   it('reports every problem of the screen at once', () => {
     const problems = signInProblems({
+      manifest: 2,
       placement: 'portal',
       signInScreen: {
         title: 'x'.repeat(61),
@@ -89,7 +98,9 @@ describe('signInProblems', () => {
       '/logo.svg?v=2',
       '/_marcapony/logo.svg',
     ]) {
-      expect(signInProblems({ placement: 'portal', signInScreen: { logo } })).toHaveLength(1)
+      expect(
+        signInProblems({ manifest: 2, placement: 'portal', signInScreen: { logo } }),
+      ).toHaveLength(1)
     }
   })
 })

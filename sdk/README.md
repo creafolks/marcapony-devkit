@@ -211,7 +211,8 @@ await auth.signOut()
   creates one when the code is correct, `hosted` means registration needs the
   full sign-in page (the business asks for more than an e-mail address), and
   `closed` means the business invites its customers itself.
-- `verifyCode` answers `{ signedIn: false }` for a wrong, used or expired code.
+- `verifyCode` answers `{ signedIn: false }` for a wrong, used or expired code,
+  and for anything that is not six digits.
   Any other failure throws `BrowserAuthError` with the HTTP `status`.
 - `auth.me()` is for display. Never trust it for access: check on the server.
 
@@ -220,7 +221,8 @@ address, for a portal app on runtime `2026-12` or newer. From that runtime on
 the app itself never receives a path under `/_marcapony/`. The e-mail code and
 the sign-in link need the app's own hostname. On a site's `/_apps/<slug>`
 address only the full sign-in page is available:
-`createBrowserAuth({ base: '/_apps/<slug>' }).signInUrl()`.
+`createBrowserAuth({ base: '/_apps/<slug>' }).signInUrl()`. With a `base`,
+`returnTo` is a path inside the app, without the base.
 
 Locally (`bun run dev`) there are no such routes and nobody is signed in; try
 sign-in on the deployed app.

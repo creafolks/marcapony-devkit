@@ -94,12 +94,20 @@ function textProblems(field: string, value: unknown, max: number): string[] {
 
 /** Every problem with the sign-in fields the file states; empty when there is none. */
 export function signInProblems(config: {
+  manifest?: unknown
   placement?: unknown
   signIn?: unknown
   signInScreen?: unknown
 }): string[] {
   const problems: string[] = []
   const { placement, signIn, signInScreen } = config
+
+  // The first format has no place for these fields: a deploy would leave them out.
+  if (config.manifest !== 2) {
+    if (signIn !== undefined) problems.push('signIn needs "manifest": 2')
+    if (signInScreen !== undefined) problems.push('signInScreen needs "manifest": 2')
+    if (problems.length > 0) return problems
+  }
 
   if (signIn !== undefined) {
     if (!(SIGN_IN_MODES as readonly unknown[]).includes(signIn)) {

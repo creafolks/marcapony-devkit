@@ -64,6 +64,16 @@ describe('browser auth', () => {
     expect(await bad.auth.verifyCode('a@b.co', '000000')).toEqual({ signedIn: false })
   })
 
+  it('answers false for a code that is not six digits, without a request', async () => {
+    const { calls, auth: a } = stub(() => json({ signedIn: true }))
+    for (const code of ['12a456', '12345', '1234567', '']) {
+      expect(await a.verifyCode('a@b.co', code)).toEqual({ signedIn: false })
+    }
+    expect(calls).toEqual([])
+    expect(await a.verifyCode('a@b.co', ' 123456 ')).toEqual({ signedIn: true })
+    expect(JSON.parse(String(calls[0]!.init.body)).code).toBe('123456')
+  })
+
   it('reads who is signed in', async () => {
     const anonymous = stub(() => json({ signedIn: false }))
     expect(await anonymous.auth.me()).toEqual({ signedIn: false })
@@ -86,9 +96,13 @@ describe('browser auth', () => {
   it('throws a typed error for an unexpected status', async () => {
     const { auth: a } = stub(() => new Response('nope', { status: 404 }))
     const failures = await Promise.all(
-      [a.options(), a.sendCode('a@b.co'), a.verifyCode('a@b.co', '1'), a.me(), a.signOut()].map(
-        (call) => call.then(() => null).catch((err: unknown) => err),
-      ),
+      [
+        a.options(),
+        a.sendCode('a@b.co'),
+        a.verifyCode('a@b.co', '123456'),
+        a.me(),
+        a.signOut(),
+      ].map((call) => call.then(() => null).catch((err: unknown) => err)),
     )
     for (const failure of failures) {
       expect(failure).toBeInstanceOf(BrowserAuthError)
@@ -125,5 +139,24 @@ describe('browser auth', () => {
     await mounted.me()
     expect(calls[0]).toBe('/_apps/game/_marcapony/auth/me')
     expect(mounted.signInUrl({ returnTo: '/' })).toBe('/_apps/game/_marcapony/sign-in?return=%2F')
+  })
+
+  it('returns to the current page as a path inside the app', () => {
+    const globals = globalThis as { location?: unknown }
+    const before = globals.location
+    const mounted = createBrowserAuth({ base: '/_apps/game' })
+    try {
+      globals.location = { pathname: '/_apps/game/play', search: '?level=2' }
+      expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2Fplay%3Flevel%3D2')
+      expect(auth.signInUrl()).toBe('/_marcapony/sign-in?return=%2F_apps%2Fgame%2Fplay%3Flevel%3D2')
+      globals.location = { pathname: '/_apps/game', search: '' }
+      expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2F')
+      globals.location = { pathname: '/_apps/gamers/play', search: '' }
+      expect(mounted.signInUrl()).toBe(
+        '/_apps/game/_marcapony/sign-in?return=%2F_apps%2Fgamers%2Fplay',
+      )
+    } finally {
+      globals.location = before
+    }
   })
 })
