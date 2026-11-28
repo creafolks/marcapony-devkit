@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/marcapony/manifest.schema.json",
+  "manifest": 2,
+  "build": "bun run build",
+  "server": "dist/server/index.js",
+  "public": {
+    "dir": "dist/client"
+  },
+  "routes": {
+    "server": ["/api/*"],
+    "notFound": "spa"
+  },
+  "runtime": "2026-12",
+  "ignore": ["coverage/", "*.log"],
+  "placement": "portal",
+  "dataAccess": "customer",
+  "signIn": "optional",
+  "signInScreen": {
+    "title": "Keep your best score",
+    "text": "Sign in and your best round is saved for next time."
+  },
+  "permissions": [
+    {
+      "id": "keep-score",
+      "label": "Save my best score",
+      "grants": ["records.own.read", "records.own.write"]
+    }
+  ],
+  "collections": [
+    {
+      "name": "scores",
+      "read": "own",
+      "write": "own",
+      "maxRows": 10
+    }
+  ],
+  "portal": {
+    "title": "Game"
+  }
+}
