@@ -155,7 +155,7 @@ export function App() {
   const finished = left === 0
 
   useEffect(() => {
-    if (!finished || !who?.signedIn) return
+    if (!finished || !who?.signedIn || !who.access) return
     api<{ best: number }>('/api/score', { method: 'PUT', body: { score } })
       .then((saved) => setBest(saved.best))
       .catch((err: unknown) => setError(errorMessage(err)))
@@ -201,7 +201,15 @@ export function App() {
       </p>
       {error ? <p className="error">{error}</p> : null}
 
-      {who?.signedIn ? (
+      {who?.signedIn && !who.access ? (
+        <p className="actions">
+          <span className="muted">This account cannot use this app here.</span>
+          <button type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      ) : null}
+      {who?.signedIn && who.access ? (
         <p className="actions">
           <span className="muted">Signed in as {who.name ?? who.email}</span>
           <button type="button" onClick={() => void signOut()}>

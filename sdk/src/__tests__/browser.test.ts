@@ -79,10 +79,32 @@ describe('browser auth', () => {
     expect(await anonymous.auth.me()).toEqual({ signedIn: false })
 
     const named = stub(() => json({ signedIn: true, email: 'a@b.co', name: 'Ada' }))
-    expect(await named.auth.me()).toEqual({ signedIn: true, email: 'a@b.co', name: 'Ada' })
+    expect(await named.auth.me()).toEqual({
+      signedIn: true,
+      email: 'a@b.co',
+      name: 'Ada',
+      access: true,
+    })
 
     const unnamed = stub(() => json({ signedIn: true, email: 'a@b.co' }))
-    expect(await unnamed.auth.me()).toEqual({ signedIn: true, email: 'a@b.co', name: null })
+    expect(await unnamed.auth.me()).toEqual({
+      signedIn: true,
+      email: 'a@b.co',
+      name: null,
+      access: true,
+    })
+  })
+
+  it('reports a signed-in visitor the app was not given to', async () => {
+    const refused = stub(() =>
+      json({ signedIn: true, email: 'a@b.co', name: 'Ada', access: false }),
+    )
+    expect(await refused.auth.me()).toEqual({
+      signedIn: true,
+      email: 'a@b.co',
+      name: 'Ada',
+      access: false,
+    })
   })
 
   it('signs out with a JSON post', async () => {

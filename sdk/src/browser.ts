@@ -25,10 +25,17 @@ export interface SignInOptions {
   google: boolean
 }
 
-/** Who is signed in on this app, as far as the browser may know. */
+/**
+ * Who is signed in on this app, as far as the browser may know.
+ *
+ * `access` is false for a signed-in visitor the business has not given this
+ * app to (no access rule admits them, or their e-mail is not verified). The
+ * app is still served to them, but its server sees no identity, so treat them
+ * as a visitor who cannot use the signed-in features.
+ */
 export type SignedInState =
   | { signedIn: false }
-  | { signedIn: true; email: string; name: string | null }
+  | { signedIn: true; email: string; name: string | null; access: boolean }
 
 export interface SendCodeOptions {
   /** The language of the e-mail, such as `tr` or `en`. Defaults to the account's. */
@@ -173,12 +180,16 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         signedIn?: unknown
         email?: unknown
         name?: unknown
+        access?: unknown
       }
       if (body.signedIn !== true || typeof body.email !== 'string') return { signedIn: false }
       return {
         signedIn: true,
         email: body.email,
         name: typeof body.name === 'string' ? body.name : null,
+        // Only an explicit refusal is false, so an answer without the field
+        // reads as before.
+        access: body.access !== false,
       }
     },
 

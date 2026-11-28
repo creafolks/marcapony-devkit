@@ -33,7 +33,7 @@ address under `/_marcapony/`:
 
 | Call                                  | What it does                                           |
 | ------------------------------------- | ------------------------------------------------------ |
-| `auth.me()`                           | Who is signed in, for display                          |
+| `auth.me()`                           | Who is signed in, and whether they may use the app     |
 | `auth.options()`                      | Whether a code can be sent, and how new accounts start |
 | `auth.sendCode(email)`                | E-mails a six-digit code and a sign-in link            |
 | `auth.verifyCode(email, code)`        | Signs the visitor in                                   |

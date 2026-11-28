@@ -15,6 +15,9 @@ minor release may contain breaking changes; each one is listed below.
   for an app served under a path. They call routes the platform serves on the
   app's address for a portal app on runtime `2026-12` or newer. The entry has
   no dependencies and imports nothing from the server client.
+- `auth.me()` answers `access` for a signed-in visitor: false when the business
+  has not given them this app, so the interface can say so instead of showing
+  a signed-in state the server will not honour.
 - `BrowserAuthError`, `BrowserAuth`, `BrowserAuthOptions`, `SignInOptions`,
   `SignedInState`, `SendCodeOptions` and `SignInUrlOptions` from the same
   entry.

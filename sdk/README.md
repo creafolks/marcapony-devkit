@@ -171,7 +171,7 @@ configure:
 ```ts
 import { auth } from 'marcapony-sdk/browser'
 
-const state = await auth.me() // { signedIn: false } or { signedIn: true, email, name }
+const state = await auth.me() // { signedIn: false } or { signedIn: true, email, name, access }
 ```
 
 There are two ways to sign a visitor in.
@@ -215,6 +215,10 @@ await auth.signOut()
   and for anything that is not six digits.
   Any other failure throws `BrowserAuthError` with the HTTP `status`.
 - `auth.me()` is for display. Never trust it for access: check on the server.
+- `access` is false when the visitor is signed in but the business has not
+  given them this app (no access rule admits them, or their e-mail is not
+  verified). The app still opens for them, and the server sees no identity.
+  Say so instead of showing the signed-in state, and offer `auth.signOut()`.
 
 These routes are served by the platform under `/_marcapony/` on the app's
 address, for a portal app on runtime `2026-12` or newer. From that runtime on
