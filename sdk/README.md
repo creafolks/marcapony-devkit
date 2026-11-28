@@ -144,6 +144,87 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
   null with it, and `forRequest()` throws `UnauthorizedError`. Test portal and
   team flows on the deployed app from the dashboard.
 
+## Sign-in inside the app
+
+By default a portal app is only ever opened by someone who is already signed
+in. An app can ask for the opposite: open to everyone, with sign-in when the
+visitor wants it (a game anyone can play, where an account keeps the score).
+Declare it in `marcapony.json`:
+
+```json
+{
+  "runtime": "2026-12",
+  "placement": "portal",
+  "signIn": "optional"
+}
+```
+
+A visitor who is not signed in then reaches the app directly and
+`mp.identity(request)` answers null. Once they sign in, the same requests carry
+the identity. The session is a cookie the platform owns: the app's code never
+reads it, and the server keeps deciding with `identity()` and
+`forRequest(request)`.
+
+The browser helpers live in their own entry, with no key and nothing to
+configure:
+
+```ts
+import { auth } from 'marcapony-sdk/browser'
+
+const state = await auth.me() // { signedIn: false } or { signedIn: true, email, name }
+```
+
+There are two ways to sign a visitor in.
+
+**The full sign-in page.** Send the visitor to it and they come back signed in,
+to the path you name. It offers everything the business has switched on:
+password, Google, registration.
+
+```ts
+location.assign(auth.signInUrl({ returnTo: '/play' }))
+location.assign(auth.signInUrl({ provider: 'google' })) // straight to Google
+```
+
+The page can carry the app's look instead of the portal's: declare
+`signInScreen` in `marcapony.json` (see the `marcapony` CLI's README).
+
+**An e-mail code, on your own screen.** The app draws the form and never
+handles a password:
+
+```ts
+const offer = await auth.options() // { emailCode, signUp, google }
+if (offer.emailCode) {
+  await auth.sendCode(email, { locale: 'en' })
+  const { signedIn } = await auth.verifyCode(email, code)
+}
+await auth.signOut()
+```
+
+- `sendCode` resolves the same way whether or not an e-mail went out, so it
+  cannot be used to find out who has an account. Say "if the address can sign
+  in, a code is on its way".
+- The e-mail holds a six-digit code and a sign-in link. The link opens a
+  confirmation page on the app's address; after the visitor confirms they land
+  on `/` already signed in, so call `auth.me()` when the app starts.
+- A code or link requested through the app works only on that app.
+- `options().signUp` says what happens to an address without an account: `app`
+  creates one when the code is correct, `hosted` means registration needs the
+  full sign-in page (the business asks for more than an e-mail address), and
+  `closed` means the business invites its customers itself.
+- `verifyCode` answers `{ signedIn: false }` for a wrong, used or expired code.
+  Any other failure throws `BrowserAuthError` with the HTTP `status`.
+- `auth.me()` is for display. Never trust it for access: check on the server.
+
+These routes are served by the platform under `/_marcapony/` on the app's
+address, for a portal app on runtime `2026-12` or newer. From that runtime on
+the app itself never receives a path under `/_marcapony/`. The e-mail code and
+the sign-in link need the app's own hostname. On a site's `/_apps/<slug>`
+address only the full sign-in page is available:
+`createBrowserAuth({ base: '/_apps/<slug>' }).signInUrl()`.
+
+Locally (`bun run dev`) there are no such routes and nobody is signed in; try
+sign-in on the deployed app.
+
 ## Your app's own records
 
 A customer app in the portal can keep JSON records for the signed-in customer:
