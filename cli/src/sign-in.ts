@@ -27,7 +27,7 @@ export interface SignInScreenDeclaration {
     angle?: number
     /** A path in the app's public files, such as `/sign-in.jpg`. */
     image?: string
-    /** How dark the layer over the image is, 0 to 1. */
+    /** How dark the layer over the image is, 0 to 100. */
     overlay?: number
   }
 }
@@ -35,37 +35,58 @@ export interface SignInScreenDeclaration {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const LOCALE = /^[a-z]{2}(-[A-Z]{2})?$/
+const LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
+const COLOUR = /^\d{1,3} \d{1,3} \d{1,3}$/
 const SCREEN_KEYS = new Set(['title', 'text', 'logo', 'layout', 'background'])
 const BACKGROUND_KEYS = new Set(['type', 'from', 'to', 'angle', 'image', 'overlay'])
 
 function isPublicPath(value: unknown): boolean {
   return (
     typeof value === 'string' &&
-    value.length <= 500 &&
+    value.length >= 2 &&
+    value.length <= 300 &&
     value.startsWith('/') &&
     !value.startsWith('//') &&
     !value.includes('\\') &&
-    !value.includes('..')
+    !value.includes('..') &&
+    !/[?#\s]/.test(value) &&
+    !value.startsWith('/_marcapony/')
   )
+}
+
+function isColour(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    COLOUR.test(value) &&
+    value.split(' ').every((channel) => Number(channel) <= 255)
+  )
+}
+
+function isWholeNumber(value: unknown, max: number): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max
 }
 
 function textProblems(field: string, value: unknown, max: number): string[] {
   if (value === undefined) return []
   if (typeof value === 'string') {
-    return value.length > max ? [`signInScreen.${field} is at most ${max} characters`] : []
+    return value.length === 0 || value.length > max
+      ? [`signInScreen.${field} is 1 to ${max} characters`]
+      : []
   }
   if (!isObject(value)) {
     return [`signInScreen.${field} is a text or one text per language`]
   }
   const problems: string[] = []
+  if (Object.keys(value).length === 0) {
+    problems.push(`signInScreen.${field} names at least one language`)
+  }
   for (const [locale, text] of Object.entries(value)) {
     if (!LOCALE.test(locale)) {
       problems.push(`signInScreen.${field}: "${locale}" is not a language code such as "en"`)
     } else if (typeof text !== 'string') {
       problems.push(`signInScreen.${field}.${locale} is a text`)
-    } else if (text.length > max) {
-      problems.push(`signInScreen.${field}.${locale} is at most ${max} characters`)
+    } else if (text.length === 0 || text.length > max) {
+      problems.push(`signInScreen.${field}.${locale} is 1 to ${max} characters`)
     }
   }
   return problems
@@ -136,17 +157,18 @@ export function signInProblems(config: {
   if (background.type === 'image' && background.image === undefined) {
     problems.push('signInScreen.background.image is needed for the type "image"')
   }
-  if (
-    background.overlay !== undefined &&
-    (typeof background.overlay !== 'number' || background.overlay < 0 || background.overlay > 1)
-  ) {
-    problems.push('signInScreen.background.overlay is a number from 0 to 1')
+  for (const field of ['from', 'to'] as const) {
+    if (background[field] !== undefined && !isColour(background[field])) {
+      problems.push(
+        `signInScreen.background.${field} is a colour as three channels, such as "126 34 206"`,
+      )
+    }
   }
-  if (
-    background.angle !== undefined &&
-    (typeof background.angle !== 'number' || background.angle < 0 || background.angle > 360)
-  ) {
-    problems.push('signInScreen.background.angle is a number from 0 to 360')
+  if (background.overlay !== undefined && !isWholeNumber(background.overlay, 100)) {
+    problems.push('signInScreen.background.overlay is a whole number from 0 to 100')
+  }
+  if (background.angle !== undefined && !isWholeNumber(background.angle, 360)) {
+    problems.push('signInScreen.background.angle is a whole number from 0 to 360')
   }
   return problems
 }

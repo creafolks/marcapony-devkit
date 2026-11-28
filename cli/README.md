@@ -397,7 +397,7 @@ are for apps with `"placement": "portal"`.
     "text": "Sign in to keep your score.",
     "logo": "/logo.svg",
     "layout": "split-left",
-    "background": { "type": "image", "image": "/sign-in.jpg", "overlay": 0.4 }
+    "background": { "type": "image", "image": "/sign-in.jpg", "overlay": 40 }
   }
 }
 ```
@@ -415,8 +415,8 @@ are for apps with `"placement": "portal"`.
   language; `logo`; `layout` (`centered`, `split-left` or `split-right`); and
   `background` (`type` is `none`, `solid`, `gradient` or `image`, with `from`,
   `to` and `angle` for colours given as three channels such as `"126 34 206"`,
-  and `image` plus `overlay` for a picture). `logo` and `background.image` are
-  paths in the app's public files. The portal's colours, fonts and form fields
+  and `image` plus `overlay`, 0 to 100, for a picture). `logo` and
+  `background.image` are paths in the app's public files. The portal's colours, fonts and form fields
   stay as the business set them, and the owner can switch the app's screen off
   on the app's page in the dashboard.
 

@@ -22,7 +22,7 @@ describe('signInProblems', () => {
           text: 'Sign in to keep your score.',
           logo: '/logo.svg',
           layout: 'split-left',
-          background: { type: 'image', image: '/sign-in.jpg', overlay: 0.4 },
+          background: { type: 'image', image: '/sign-in.jpg', overlay: 40 },
         },
       }),
     ).toEqual([])
@@ -56,25 +56,39 @@ describe('signInProblems', () => {
         logo: 'https://cdn.test/logo.svg',
         layout: 'wide',
         colour: 'red',
-        background: { type: 'image', overlay: 2, angle: -1, imageUrl: 'https://cdn.test/a.jpg' },
+        background: {
+          type: 'image',
+          from: '#ffffff',
+          overlay: 0.4,
+          angle: -1,
+          imageUrl: 'https://cdn.test/a.jpg',
+        },
       },
     })
     expect(problems).toEqual([
       'signInScreen.colour is not a known field',
-      'signInScreen.title is at most 60 characters',
+      'signInScreen.title is 1 to 60 characters',
       'signInScreen.text: "english" is not a language code such as "en"',
-      'signInScreen.text.en is at most 300 characters',
+      'signInScreen.text.en is 1 to 300 characters',
       'signInScreen.logo is a path in the public files that starts with "/"',
       'signInScreen.layout is one of: centered, split-left, split-right',
       'signInScreen.background.imageUrl is not a known field',
       'signInScreen.background.image is needed for the type "image"',
-      'signInScreen.background.overlay is a number from 0 to 1',
-      'signInScreen.background.angle is a number from 0 to 360',
+      'signInScreen.background.from is a colour as three channels, such as "126 34 206"',
+      'signInScreen.background.overlay is a whole number from 0 to 100',
+      'signInScreen.background.angle is a whole number from 0 to 360',
     ])
   })
 
   it('refuses a path that leaves the public files', () => {
-    for (const logo of ['//cdn.test/logo.svg', '/..\\logo.svg', '/../logo.svg', 'logo.svg']) {
+    for (const logo of [
+      '//cdn.test/logo.svg',
+      '/..\\logo.svg',
+      '/../logo.svg',
+      'logo.svg',
+      '/logo.svg?v=2',
+      '/_marcapony/logo.svg',
+    ]) {
       expect(signInProblems({ placement: 'portal', signInScreen: { logo } })).toHaveLength(1)
     }
   })
