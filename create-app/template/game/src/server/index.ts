@@ -13,9 +13,8 @@ import { errorResponse, identityOf, marcaponyFromEnv, type MarcaponyBindings } f
  */
 const app = new Hono<{ Bindings: MarcaponyBindings }>()
 
-interface Score {
-  score: number
-}
+// A type alias, not an interface: a record's data must be assignable to plain JSON.
+type Score = { score: number }
 
 const BEST = 'best'
 const MAX_SCORE = 500
