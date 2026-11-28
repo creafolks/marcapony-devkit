@@ -93,6 +93,78 @@
         "sortOrder": { "type": "number" }
       }
     },
+    "signIn": {
+      "enum": ["required", "optional"],
+      "default": "required",
+      "description": "Portal apps only. required: only signed-in visitors reach the app. optional: anyone opens the app on its own address and signs in when they want to; needs runtime 2026-12 or newer for the sign-in routes under /_marcapony/."
+    },
+    "signInScreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Portal apps only. How the portal's sign-in and registration pages look for a visitor sent there from this app. The owner can switch it off in the dashboard.",
+      "properties": {
+        "title": {
+          "description": "The heading above the form.",
+          "oneOf": [
+            { "type": "string", "maxLength": 60 },
+            {
+              "type": "object",
+              "description": "One text per language, such as { \"en\": \"...\", \"tr\": \"...\" }.",
+              "propertyNames": { "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+              "additionalProperties": { "type": "string", "maxLength": 60 }
+            }
+          ]
+        },
+        "text": {
+          "description": "A short text under the heading.",
+          "oneOf": [
+            { "type": "string", "maxLength": 300 },
+            {
+              "type": "object",
+              "description": "One text per language, such as { \"en\": \"...\", \"tr\": \"...\" }.",
+              "propertyNames": { "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+              "additionalProperties": { "type": "string", "maxLength": 300 }
+            }
+          ]
+        },
+        "logo": {
+          "type": "string",
+          "pattern": "^/(?!/)",
+          "maxLength": 500,
+          "description": "A path in the app's public files, such as /logo.svg."
+        },
+        "layout": { "enum": ["centered", "split-left", "split-right"] },
+        "background": {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["none", "solid", "gradient", "image"] },
+            "from": {
+              "type": "string",
+              "description": "A colour as three channels, such as \"126 34 206\". The colour of a solid background, or where a gradient starts."
+            },
+            "to": {
+              "type": "string",
+              "description": "Where a gradient ends, as three channels."
+            },
+            "angle": { "type": "number", "minimum": 0, "maximum": 360 },
+            "image": {
+              "type": "string",
+              "pattern": "^/(?!/)",
+              "maxLength": 500,
+              "description": "A path in the app's public files, such as /sign-in.jpg."
+            },
+            "overlay": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How dark the layer over the image is."
+            }
+          }
+        }
+      }
+    },
     "collections": {
       "type": "array",
       "maxItems": 16,

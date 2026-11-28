@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CliError } from '../api'
+import { runDeployDetailed } from '../deploy'
+import { signInProblems } from '../sign-in'
+
+describe('signInProblems', () => {
+  it('accepts a file without the fields', () => {
+    expect(signInProblems({})).toEqual([])
+    expect(signInProblems({ placement: 'public' })).toEqual([])
+  })
+
+  it('accepts optional sign-in and a full screen on a portal app', () => {
+    expect(
+      signInProblems({
+        placement: 'portal',
+        signIn: 'optional',
+        signInScreen: {
+          title: { en: 'Welcome back', tr: 'Tekrar hoş geldin' },
+          text: 'Sign in to keep your score.',
+          logo: '/logo.svg',
+          layout: 'split-left',
+          background: { type: 'image', image: '/sign-in.jpg', overlay: 0.4 },
+        },
+      }),
+    ).toEqual([])
+  })
+
+  it('leaves an omitted placement to the platform', () => {
+    expect(signInProblems({ signIn: 'optional' })).toEqual([])
+  })
+
+  it('refuses the fields on a public app', () => {
+    expect(signInProblems({ placement: 'public', signIn: 'optional' })).toEqual([
+      'signIn needs "placement": "portal"',
+    ])
+    expect(signInProblems({ placement: 'public', signInScreen: {} })).toEqual([
+      'signInScreen needs "placement": "portal"',
+    ])
+  })
+
+  it('refuses an unknown mode', () => {
+    expect(signInProblems({ placement: 'portal', signIn: 'never' })).toEqual([
+      'signIn is "required" or "optional"',
+    ])
+  })
+
+  it('reports every problem of the screen at once', () => {
+    const problems = signInProblems({
+      placement: 'portal',
+      signInScreen: {
+        title: 'x'.repeat(61),
+        text: { english: 'Hello', en: 'y'.repeat(301) },
+        logo: 'https://cdn.test/logo.svg',
+        layout: 'wide',
+        colour: 'red',
+        background: { type: 'image', overlay: 2, angle: -1, imageUrl: 'https://cdn.test/a.jpg' },
+      },
+    })
+    expect(problems).toEqual([
+      'signInScreen.colour is not a known field',
+      'signInScreen.title is at most 60 characters',
+      'signInScreen.text: "english" is not a language code such as "en"',
+      'signInScreen.text.en is at most 300 characters',
+      'signInScreen.logo is a path in the public files that starts with "/"',
+      'signInScreen.layout is one of: centered, split-left, split-right',
+      'signInScreen.background.imageUrl is not a known field',
+      'signInScreen.background.image is needed for the type "image"',
+      'signInScreen.background.overlay is a number from 0 to 1',
+      'signInScreen.background.angle is a number from 0 to 360',
+    ])
+  })
+
+  it('refuses a path that leaves the public files', () => {
+    for (const logo of ['//cdn.test/logo.svg', '/..\\logo.svg', '/../logo.svg', 'logo.svg']) {
+      expect(signInProblems({ placement: 'portal', signInScreen: { logo } })).toHaveLength(1)
+    }
+  })
+})
+
+describe('the published schema', () => {
+  const schema = JSON.parse(
+    readFileSync(new URL('../../manifest.schema.json', import.meta.url), 'utf8'),
+  ) as { properties: Record<string, { enum?: string[]; properties?: Record<string, unknown> }> }
+
+  it('describes the sign-in fields', () => {
+    expect(schema.properties.signIn?.enum).toEqual(['required', 'optional'])
+    expect(Object.keys(schema.properties.signInScreen?.properties ?? {}).sort()).toEqual([
+      'background',
+      'layout',
+      'logo',
+      'text',
+      'title',
+    ])
+  })
+})
+
+describe('deploy', () => {
+  let cwd: string
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'marcapony-sign-in-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  it('stops before the build when the sign-in fields are wrong', async () => {
+    writeFileSync(
+      join(cwd, 'marcapony.json'),
+      JSON.stringify({
+        manifest: 2,
+        app: 'game',
+        build: 'exit 1',
+        placement: 'public',
+        signIn: 'optional',
+      }),
+    )
+    const calls: string[] = []
+    const failure = await runDeployDetailed({
+      cwd,
+      env: { MARCAPONY_API_KEY: 'mpk_x' },
+      log: () => {},
+      fetchImpl: (async (url: string | URL | Request) => {
+        calls.push(String(url))
+        return new Response('{}', { status: 500 })
+      }) as typeof globalThis.fetch,
+    }).catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(CliError)
+    expect((failure as CliError).message).toContain('signIn needs "placement": "portal"')
+    expect(calls).toEqual([])
+  })
+})
