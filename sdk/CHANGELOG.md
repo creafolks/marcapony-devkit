@@ -4,6 +4,24 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.14.0] - 2026-11-28
+
+### Added
+
+- `marcapony-sdk/browser`: sign-in helpers for an app's own interface.
+  `auth.options()`, `auth.sendCode(email, { locale })`,
+  `auth.verifyCode(email, code)`, `auth.me()`, `auth.signOut()` and
+  `auth.signInUrl({ returnTo, provider })`, plus `createBrowserAuth({ base })`
+  for an app served under a path. They call routes the platform serves on the
+  app's address for a portal app on runtime `2026-12` or newer. The entry has
+  no dependencies and imports nothing from the server client.
+- `auth.me()` answers `access` for a signed-in visitor: false when the business
+  has not given them this app, so the interface can say so instead of showing
+  a signed-in state the server will not honour.
+- `BrowserAuthError`, `BrowserAuth`, `BrowserAuthOptions`, `SignInOptions`,
+  `SignedInState`, `SendCodeOptions` and `SignInUrlOptions` from the same
+  entry.
+
 ## [0.13.1] - 2026-11-27
 
 ### Added

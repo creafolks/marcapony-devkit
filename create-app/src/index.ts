@@ -33,6 +33,7 @@ export const TEMPLATES = [
   { name: 'shop', summary: 'Products, a cart and checkout with a payment link' },
   { name: 'team-tool', summary: "Your team approves and updates today's reservations" },
   { name: 'character', summary: 'A character from your business that chats with visitors' },
+  { name: 'game', summary: 'A game anyone can play; signing in keeps the best score' },
 ] as const
 
 export type TemplateName = (typeof TEMPLATES)[number]['name']

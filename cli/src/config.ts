@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CollectionDeclaration } from './collections.js'
+import type { SignInScreenDeclaration } from './sign-in.js'
 
 /**
  * `marcapony.json` — the project's link to its Marcapony app. Written by
@@ -72,6 +73,22 @@ export interface MarcaponyConfig {
    * in the dashboard; a deploy that carries it overwrites that.
    */
   portal?: { title?: string; icon?: string; sortOrder?: number }
+  /**
+   * Whether a portal app is only for signed-in visitors. `required` (the
+   * default) sends everyone through the portal's sign-in first. `optional`
+   * opens the app on its own address to anyone and identifies the visitor once
+   * they sign in, from the app (`marcapony-sdk/browser`) or from the portal.
+   * Portal apps only. Version 2.
+   */
+  signIn?: 'required' | 'optional'
+  /**
+   * How the portal's sign-in and registration pages look when a visitor is
+   * sent there from this app: a title, a text, a logo, the layout and the
+   * background. Values only, no code or styles; images are paths in the app's
+   * public files. The owner can switch it off on the app's page in the
+   * dashboard. Portal apps only. Version 2.
+   */
+  signInScreen?: SignInScreenDeclaration
   /**
    * The records the app keeps for each signed-in customer (customer apps in
    * the portal only), read and written through `me.records(name)` in the SDK.
