@@ -225,6 +225,70 @@
           }
         }
       }
+    },
+    "settings": {
+      "type": "array",
+      "maxItems": 30,
+      "description": "What the account fills in when it installs this app from the Hub. Each setting becomes an environment value, read as env.NAME.",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+            "description": "The environment value's name. MARCAPONY_ names and ASSETS are reserved."
+          },
+          "type": { "enum": ["text", "textarea", "number", "toggle", "select", "color", "url", "secret"] },
+          "label": {
+            "type": "object",
+            "required": ["tr"],
+            "additionalProperties": false,
+            "properties": {
+              "tr": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "en": { "type": "string", "minLength": 1, "maxLength": 120 }
+            }
+          },
+          "help": {
+            "type": "object",
+            "required": ["tr"],
+            "additionalProperties": false,
+            "properties": {
+              "tr": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "en": { "type": "string", "minLength": 1, "maxLength": 300 }
+            }
+          },
+          "required": { "type": "boolean" },
+          "default": {
+            "type": ["string", "number", "boolean"],
+            "description": "Not allowed on a secret."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Required on a select, not allowed on other types.",
+            "items": {
+              "type": "object",
+              "required": ["value", "label"],
+              "additionalProperties": false,
+              "properties": {
+                "value": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "label": {
+                  "type": "object",
+                  "required": ["tr"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "tr": { "type": "string", "minLength": 1, "maxLength": 120 },
+                    "en": { "type": "string", "minLength": 1, "maxLength": 120 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
