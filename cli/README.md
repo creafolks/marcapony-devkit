@@ -367,17 +367,60 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `public.ignore`      | no       | Files in the public directory that are never uploaded                           |
 | `routes.server`      | no       | Paths that always reach the server first, such as `/api/*`                      |
 | `routes.notFound`    | no       | `spa` (serve `index.html`), `page` (serve `404.html`) or `none`                 |
-| `runtime`            | no       | The Marcapony runtime version, such as `2026-10` (default: the oldest)          |
+| `runtime`            | no       | The Marcapony runtime version, such as `2026-12` (default: the oldest)          |
 | `ignore`             | no       | Files never saved with the source, in `.gitignore` syntax; `!` re-includes      |
 | `env`                | no       | Settings and secrets the app needs: `{ "NAME": { "secret", "required", "description" } }` |
 | `placement`          | no       | `portal` (behind the customer portal login) or `public`                         |
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
 | `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
+| `signIn`             | no       | Portal apps: `required` (default) or `optional`; see below                      |
+| `signInScreen`       | no       | Portal apps: how the sign-in pages look for this app's visitors; see below      |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
+
+### Sign-in
+
+A portal app is normally opened only by someone who has signed in to the
+customer portal. Two fields change how sign-in looks and when it happens. Both
+are for apps with `"placement": "portal"`.
+
+```json
+{
+  "runtime": "2026-12",
+  "placement": "portal",
+  "signIn": "optional",
+  "signInScreen": {
+    "title": { "en": "Welcome back", "tr": "Tekrar hoş geldin" },
+    "text": "Sign in to keep your score.",
+    "logo": "/logo.svg",
+    "layout": "split-left",
+    "background": { "type": "image", "image": "/sign-in.jpg", "overlay": 40 }
+  }
+}
+```
+
+- `signIn: "optional"` opens the app on its own address to everyone. A visitor
+  who is not signed in gets no identity; after they sign in, the same requests
+  carry one. Sign them in from the app with `marcapony-sdk/browser` (see the
+  SDK's README), or send them to the portal's sign-in page.
+- From runtime `2026-12` on, paths under `/_marcapony/` on the app's address
+  belong to the platform (the sign-in routes live there) and never reach the
+  app. Older runtimes keep every path and have no such routes.
+- `signInScreen` styles the portal's sign-in, registration and password pages
+  for a visitor who was sent there from this app. It holds values only: `title`
+  (at most 60 characters) and `text` (at most 300), each a text or one text per
+  language; `logo`; `layout` (`centered`, `split-left` or `split-right`); and
+  `background` (`type` is `none`, `solid`, `gradient` or `image`, with `from`,
+  `to` and `angle` for colours given as three channels such as `"126 34 206"`,
+  and `image` plus `overlay`, 0 to 100, for a picture). `logo` and
+  `background.image` are paths in the app's public files. The portal's colours, fonts and form fields
+  stay as the business set them, and the owner can switch the app's screen off
+  on the app's page in the dashboard.
+
+A mistake in these fields stops `marcapony app deploy` before the build.
 
 ### Collections
 

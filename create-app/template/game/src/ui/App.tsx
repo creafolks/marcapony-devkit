@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useState } from 'react'
+import { auth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
+import { api, errorMessage } from './api'
+
+const ROUND_SECONDS = 5
+
+/**
+ * Sign-in inside the app. `auth` calls routes Marcapony serves on the app's
+ * own address, so there is no key here and the app never sees a password or
+ * the session. Those routes exist on the deployed app only: locally every call
+ * fails, and the game is played signed out.
+ */
+function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () => void }) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function send() {
+    setBusy(true)
+    setError(null)
+    try {
+      await auth.sendCode(email.trim())
+      setSent(true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verify() {
+    setBusy(true)
+    setError(null)
+    try {
+      const { signedIn } = await auth.verifyCode(email.trim(), code.trim())
+      if (signedIn) onSignedIn()
+      else setError('That code is wrong or has expired. Ask for a new one.')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section>
+      <h2>Keep your best score</h2>
+      {offer.emailCode && !sent ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            void send()
+          }}
+        >
+          <label>
+            E-mail
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={busy || !email.trim()}>
+            Send me a code
+          </button>
+        </form>
+      ) : null}
+      {offer.emailCode && sent ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            void verify()
+          }}
+        >
+          <p className="muted">
+            If {email.trim()} can sign in, a code is on its way. The e-mail also has a link that
+            signs you in.
+            {offer.signUp === 'app' ? ' New here? The code creates your account.' : null}
+          </p>
+          <label>
+            Code
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </label>
+          <p className="actions">
+            <button type="submit" disabled={busy || code.trim().length !== 6}>
+              Sign in
+            </button>
+            <button type="button" disabled={busy} onClick={() => setSent(false)}>
+              Use another address
+            </button>
+          </p>
+        </form>
+      ) : null}
+      {error ? <p className="error">{error}</p> : null}
+      <p>
+        {/* Password, Google and registration live on the full sign-in page. */}
+        <a href={auth.signInUrl({ returnTo: '/' })}>
+          {offer.emailCode ? 'Other ways to sign in' : 'Sign in'}
+        </a>
+        {offer.signUp === 'hosted' ? (
+          <span className="muted"> (new accounts start there)</span>
+        ) : null}
+      </p>
+    </section>
+  )
+}
+
+export function App() {
+  // undefined while loading; null when sign-in is not available (local dev).
+  const [who, setWho] = useState<SignedInState | null | undefined>(undefined)
+  const [offer, setOffer] = useState<SignInOptions | null>(null)
+  const [best, setBest] = useState<number | null>(null)
+  const [score, setScore] = useState(0)
+  const [left, setLeft] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      const state = await auth.me()
+      setWho(state)
+      if (!state.signedIn) setOffer(await auth.options())
+    } catch {
+      setWho(null)
+    }
+    try {
+      setBest((await api<{ best: number | null }>('/api/score')).best)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }, [])
+
+  // Also covers a visitor who comes back from the sign-in page or the e-mail link.
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  useEffect(() => {
+    if (left === null || left <= 0) return
+    const timer = setTimeout(() => setLeft(left - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [left])
+
+  const playing = left !== null && left > 0
+  const finished = left === 0
+
+  useEffect(() => {
+    if (!finished || !who?.signedIn || !who.access) return
+    api<{ best: number }>('/api/score', { method: 'PUT', body: { score } })
+      .then((saved) => setBest(saved.best))
+      .catch((err: unknown) => setError(errorMessage(err)))
+  }, [finished, who, score])
+
+  function start() {
+    setError(null)
+    setScore(0)
+    setLeft(ROUND_SECONDS)
+  }
+
+  async function signOut() {
+    try {
+      await auth.signOut()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+    setBest(null)
+    await refresh()
+  }
+
+  return (
+    <main>
+      <h1>Tap as fast as you can</h1>
+      <p className="muted">
+        {ROUND_SECONDS} seconds a round. Anyone can play; sign in to keep your best score.
+      </p>
+
+      <p className="actions">
+        {playing ? (
+          <button type="submit" onClick={() => setScore((value) => value + 1)}>
+            Tap ({left}s)
+          </button>
+        ) : (
+          <button type="submit" onClick={start}>
+            {finished ? 'Play again' : 'Start'}
+          </button>
+        )}
+      </p>
+      <p>
+        Score: <strong>{score}</strong>
+        {best !== null ? <span className="muted"> · Best: {best}</span> : null}
+      </p>
+      {error ? <p className="error">{error}</p> : null}
+
+      {who?.signedIn && !who.access ? (
+        <p className="actions">
+          <span className="muted">This account cannot use this app here.</span>
+          <button type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      ) : null}
+      {who?.signedIn && who.access ? (
+        <p className="actions">
+          <span className="muted">Signed in as {who.name ?? who.email}</span>
+          <button type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </p>
+      ) : null}
+      {who && !who.signedIn && offer ? (
+        <SignIn offer={offer} onSignedIn={() => void refresh()} />
+      ) : null}
+      {who === null ? (
+        <p className="notice">
+          Sign-in works on the deployed app. Run <code>bun run deploy</code> and open the address it
+          prints.
+        </p>
+      ) : null}
+    </main>
+  )
+}

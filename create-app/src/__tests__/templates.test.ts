@@ -203,6 +203,21 @@ describe('the portal templates', () => {
     expect(read('team-tool')).toMatchObject({ placement: 'portal', dataAccess: 'team' })
     expect(read('shop').placement).toBe('public')
   })
+
+  it('include one that opens without sign-in on a runtime with the sign-in routes', () => {
+    const game = JSON.parse(
+      readFileSync(join(ROOT, 'game', 'marcapony.json'), 'utf8'),
+    ) as TemplateConfig
+    expect(game).toMatchObject({
+      placement: 'portal',
+      dataAccess: 'customer',
+      signIn: 'optional',
+      runtime: '2026-12',
+    })
+    expect(readFileSync(join(ROOT, 'game', 'src/ui/App.tsx'), 'utf8')).toContain(
+      "from 'marcapony-sdk/browser'",
+    )
+  })
 })
 
 describe('run with a template', () => {

@@ -21,6 +21,7 @@ import {
   type SourceHead,
 } from './api.js'
 import { collectionPlacementProblem, collectionProblems } from './collections.js'
+import { signInProblems } from './sign-in.js'
 import {
   CONFIG_FILE,
   isManifestV2,
@@ -132,6 +133,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   }
 
   refuseInvalidCollections(config)
+  refuseInvalidSignIn(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })
@@ -392,6 +394,16 @@ function refuseInvalidCollections(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} under collections:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `signIn` or `signInScreen` is reported before the build too. */
+function refuseInvalidSignIn(config: MarcaponyConfig): void {
+  const problems = signInProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with sign-in:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }

@@ -1,6 +1,6 @@
 {
   "name": "marcapony-sdk",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "Official client for the Marcapony external API (/ext/v1)",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE.md",
@@ -21,6 +21,10 @@
     "./markdown": {
       "types": "./dist/markdown.d.ts",
       "import": "./dist/markdown.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "main": "./dist/index.js",
