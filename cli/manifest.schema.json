@@ -240,7 +240,9 @@
             "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
             "description": "The environment value's name. MARCAPONY_ names and ASSETS are reserved."
           },
-          "type": { "enum": ["text", "textarea", "number", "toggle", "select", "color", "url", "secret"] },
+          "type": {
+            "enum": ["text", "textarea", "number", "toggle", "select", "color", "url", "secret"]
+          },
           "label": {
             "type": "object",
             "required": ["tr"],
