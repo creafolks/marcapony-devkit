@@ -42,8 +42,9 @@ export interface Product {
   imageIds: string[]
   coverImageId: string | null
   /**
-   * Ready-to-use image URLs, in the order of `imageIds`. Older APIs omit this
-   * field, so treat a missing value as no URLs and fall back to `imageIds`.
+   * Ready-to-use image URLs. Images deleted since they were attached are left
+   * out, so this is NOT index-aligned with `imageIds`: never pair the two by
+   * position. Older APIs omit this field; treat a missing value as no URLs.
    */
   imageUrls?: string[]
   /** The cover image URL, or null without one. Older APIs omit this field. */
