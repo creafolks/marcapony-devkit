@@ -407,8 +407,13 @@ const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' }
   `today`, or every time taken) comes back with `isOpen: false` and no slots,
   so do not tell visitors the business is closed on such a day: say there is
   no open time.
+- Call it on the base client (`mp.availability`), never through
+  `mp.forRequest(request)`: a signed-in identity is refused with 403.
 - Book a time with `mp.reservations.create` and an `idempotencyKey`. A time
   taken in between answers 409: read the day again and let the visitor choose.
+- `bookableResourceId` only reads one person's grid. Booking that person is
+  not available to apps yet (`reservations.create` takes no resource), so a
+  per-person booking flow cannot be finished from an app today.
 
 ## Managing products
 

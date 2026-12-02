@@ -36,7 +36,10 @@ export interface AvailabilityBlock {
 export interface AvailabilityQuery {
   from: string
   to: string
-  /** Only when the account books per person (active bookable resources). */
+  /**
+   * Reads one person's grid when the account books per person. Booking that
+   * person is not available to apps yet: `reservations.create` takes no resource.
+   */
   bookableResourceId?: string
 }
 
