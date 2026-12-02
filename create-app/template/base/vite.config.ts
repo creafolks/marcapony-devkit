@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
   // Relative asset URLs, so the app works on its own host and under a site's
   // `/_apps/<slug>/` address. Call your own server with `api/...`, not `/api/...`.
+  // This holds for pages at the app root: with a client router use hash routing
+  // or flat paths, because a nested path breaks `./assets/...` under the mount.
   base: './',
   build: {
     // `marcapony.json` uploads this directory as the app's static assets.

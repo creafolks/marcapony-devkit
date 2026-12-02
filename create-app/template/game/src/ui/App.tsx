@@ -11,6 +11,9 @@ const ROUND_SECONDS = 5
 const mount = /^\/_apps\/[^/]+/.exec(location.pathname)?.[0] ?? ''
 const auth = createBrowserAuth({ base: mount })
 
+/** What a visitor gets under a site's address, where only the hosted sign-in page exists. */
+const HOSTED_ONLY: SignInOptions = { emailCode: false, signUp: 'hosted', google: false }
+
 /**
  * Sign-in inside the app. `auth` calls routes Marcapony serves on the app's
  * own address, so there is no key here and the app never sees a password or
@@ -131,12 +134,19 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try {
-      const state = await auth.me()
-      setWho(state)
-      if (!state.signedIn) setOffer(await auth.options())
-    } catch {
-      setWho(null)
+    if (mount !== '') {
+      // `me()` and `options()` are not served under a site's address, so the
+      // visitor is offered the hosted sign-in page and nothing else.
+      setWho({ signedIn: false })
+      setOffer(HOSTED_ONLY)
+    } else {
+      try {
+        const state = await auth.me()
+        setWho(state)
+        if (!state.signedIn) setOffer(await auth.options())
+      } catch {
+        setWho(null)
+      }
     }
     try {
       setBest((await api<{ best: number | null }>('api/score')).best)

@@ -28,7 +28,9 @@ own theme (`src/ui/portal-theme.ts`) applies instead.
 The interface calls its own routes with relative paths (`api/products`, not
 `/api/products`), and `vite.config.ts` sets `base: './'`. The app is served on
 its own host and under the site's `/_apps/<slug>/` address, and only relative
-URLs work in both. Keep new calls and asset references relative.
+URLs work in both. Keep new calls and asset references relative. That holds for
+pages at the app root: an app that adds a client router should use hash routing
+or keep flat paths, because a nested path breaks `./assets/...` under the mount.
 
 ## What to change first
 
