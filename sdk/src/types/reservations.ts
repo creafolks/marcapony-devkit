@@ -50,7 +50,7 @@ export interface AvailabilitySlot {
 export interface AvailabilityDay {
   /** YYYY-MM-DD */
   date: string
-  /** False for closed days and days before `today`; those have no slots. */
+  /** False (with no slots) when nothing is bookable: closed, before `today`, or every time taken. */
   isOpen: boolean
   slots: AvailabilitySlot[]
 }

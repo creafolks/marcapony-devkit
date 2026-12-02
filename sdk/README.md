@@ -403,8 +403,10 @@ const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' }
   booked, a blocked and an already past slot are all `available: false`. A
   visitor-facing booking app needs only `availability:read` and
   `reservations:write`; do not give it `reservations:read`.
-- At most 31 days per call. Closed days and days before `today` come back with
-  `isOpen: false` and no slots.
+- At most 31 days per call. A day with nothing bookable (closed, before
+  `today`, or every time taken) comes back with `isOpen: false` and no slots,
+  so do not tell visitors the business is closed on such a day: say there is
+  no open time.
 - Book a time with `mp.reservations.create` and an `idempotencyKey`. A time
   taken in between answers 409: read the day again and let the visitor choose.
 
