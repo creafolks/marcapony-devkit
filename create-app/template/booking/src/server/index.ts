@@ -4,6 +4,7 @@ import {
   errorResponse,
   identityOf,
   marcaponyFromEnv,
+  siteThemeResponse,
   type Marcapony,
   type MarcaponyBindings,
 } from './marcapony'
@@ -39,6 +40,7 @@ async function customerOf(
 }
 
 app.get('/api/health', (c) => c.json({ ok: true }))
+app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
 app.get('/api/me', async (c) => {
   const mp = marcaponyFromEnv(c.env)

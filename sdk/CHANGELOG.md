@@ -4,6 +4,18 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.15.0] - 2026-12-02
+
+### Added
+
+- `site.theme()`: the website's active theme (`SiteTheme`), so an app can
+  look like the business's own site. Colours come as `rgb(R G B)` strings
+  under the same names the customer portal sends a framed app as `mp:theme`,
+  plus `radius`, the heading and body font families and a Google Fonts
+  stylesheet URL that loads them. An account without a theme answers the
+  platform default. Needs the `site:read` scope. `SiteTheme`,
+  `SiteThemeColors` and `SiteThemeColor` are exported.
+
 ## [0.14.0] - 2026-11-28
 
 ### Added

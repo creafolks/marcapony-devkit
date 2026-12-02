@@ -1,8 +1,9 @@
 :root {
   color-scheme: light dark;
   /* Theme tokens. Inside the customer portal, portal-theme.ts replaces them
-     with the portal's own colours, radius and font (light or dark). Style with
-     these variables, never fixed colours, so the app follows the portal. */
+     with the portal's own colours, radius and font (light or dark); outside
+     it, site-theme.ts applies the website's theme. Style with these
+     variables, never fixed colours, so the app follows both. */
   --background: #ffffff;
   --foreground: #18181b;
   --card: #ffffff;

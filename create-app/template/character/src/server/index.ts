@@ -1,6 +1,11 @@
 import { Hono } from 'hono'
 import { personasHandler } from 'marcapony-sdk'
-import { errorResponse, marcaponyFromEnv, type MarcaponyBindings } from './marcapony'
+import {
+  errorResponse,
+  marcaponyFromEnv,
+  siteThemeResponse,
+  type MarcaponyBindings,
+} from './marcapony'
 
 /**
  * A character from the business that chats with visitors. The browser talks
@@ -45,6 +50,7 @@ function personaSlug(env: Bindings): string {
 }
 
 app.get('/api/health', (c) => c.json({ ok: true }))
+app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
 /** The character the interface shows: name, greeting and starter questions. */
 app.get('/api/character', async (c) => {

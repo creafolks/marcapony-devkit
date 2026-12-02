@@ -1,5 +1,11 @@
 import { Hono } from 'hono'
-import { errorResponse, identityOf, marcaponyFromEnv, type MarcaponyBindings } from './marcapony'
+import {
+  errorResponse,
+  identityOf,
+  marcaponyFromEnv,
+  siteThemeResponse,
+  type MarcaponyBindings,
+} from './marcapony'
 
 /**
  * A game anyone can play; a signed-in customer keeps their best score. Only
@@ -20,6 +26,7 @@ const BEST = 'best'
 const MAX_SCORE = 500
 
 app.get('/api/health', (c) => c.json({ ok: true }))
+app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
 app.get('/api/score', async (c) => {
   const mp = marcaponyFromEnv(c.env)
