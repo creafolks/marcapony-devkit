@@ -1,6 +1,10 @@
 /**
  * Calls this app's own `/api` routes. The interface never talks to Marcapony
  * directly: the app key lives on the server and must stay there.
+ *
+ * Pass the path without a leading slash (`api('api/products')`). The app is
+ * served on its own host and also under a site's `/_apps/<slug>/` address, and
+ * only a relative path reaches this app's server in both.
  */
 export class ApiError extends Error {
   readonly status: number

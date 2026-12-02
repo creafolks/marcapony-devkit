@@ -125,7 +125,7 @@ export function App() {
   const widget = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    api<Character>('/api/character')
+    api<Character>('api/character')
       .then(setCharacter)
       .catch((err: unknown) => setError(errorMessage(err)))
   }, [])
@@ -134,7 +134,7 @@ export function App() {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
   }, [saved])
 
-  const base = character ? `/api/chat/${encodeURIComponent(character.slug)}` : ''
+  const base = character ? `api/chat/${encodeURIComponent(character.slug)}` : ''
 
   /** The saved conversation, or a new one when there is none or `fresh` is set. */
   async function conversationId(fresh = false): Promise<string> {

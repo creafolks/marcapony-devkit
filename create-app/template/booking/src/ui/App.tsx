@@ -28,13 +28,13 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null)
 
   const loadReservations = useCallback(() => {
-    api<{ reservations: Reservation[] }>('/api/reservations')
+    api<{ reservations: Reservation[] }>('api/reservations')
       .then((body) => setReservations(body.reservations))
       .catch((err: unknown) => setError(errorMessage(err)))
   }, [])
 
   useEffect(() => {
-    api<Me>('/api/me')
+    api<Me>('api/me')
       .then((body) => {
         setMe(body)
         if (body.canView) loadReservations()
@@ -67,7 +67,7 @@ export function App() {
     setError(null)
     try {
       const body = await api<{ simulated: boolean }>(
-        `/api/reservations/${encodeURIComponent(id)}/cancel`,
+        `api/reservations/${encodeURIComponent(id)}/cancel`,
         { method: 'POST' },
       )
       setNotice(
@@ -139,7 +139,7 @@ function BookingForm({ onBooked }: { onBooked: () => void }) {
     setError(null)
     setMessage(null)
     try {
-      const body = await api<{ simulated: boolean }>('/api/reservations', {
+      const body = await api<{ simulated: boolean }>('api/reservations', {
         body: { requestId, date, time, notes },
       })
       setMessage(

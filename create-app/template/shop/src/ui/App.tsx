@@ -68,7 +68,7 @@ export function App() {
 
   useEffect(() => {
     const query = category ? `?category=${encodeURIComponent(category)}` : ''
-    api<Catalog>(`/api/catalog${query}`)
+    api<Catalog>(`api/catalog${query}`)
       .then((body) => {
         setCatalog(body)
         setKnown((previous) => ({
@@ -109,7 +109,7 @@ export function App() {
     setBusy(true)
     setError(null)
     try {
-      const body = await api<CheckoutResult>('/api/checkout', {
+      const body = await api<CheckoutResult>('api/checkout', {
         body: {
           attemptId,
           items: lines.map(({ productId, quantity }) => ({ productId, quantity })),

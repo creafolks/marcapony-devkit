@@ -28,6 +28,16 @@ const MAX_SCORE = 500
 app.get('/api/health', (c) => c.json({ ok: true }))
 app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
+/**
+ * Who this request is from, for an interface that cannot ask Marcapony's own
+ * sign-in routes (they are not served under a site's `/_apps/<slug>` address).
+ */
+app.get('/api/me', async (c) => {
+  const who = await identityOf(marcaponyFromEnv(c.env), c.env, c.req.raw)
+  if (!who || who.kind !== 'customer') return c.json({ signedIn: false })
+  return c.json({ signedIn: true, email: who.email })
+})
+
 app.get('/api/score', async (c) => {
   const mp = marcaponyFromEnv(c.env)
   const who = await identityOf(mp, c.env, c.req.raw)

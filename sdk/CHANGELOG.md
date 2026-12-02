@@ -4,7 +4,7 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
-## [0.16.0] - 2026-12-03
+## [0.17.0] - 2026-12-03
 
 ### Added
 
@@ -16,6 +16,19 @@ minor release may contain breaking changes; each one is listed below.
   so a visitor-facing booking app no longer needs `reservations:read`.
   `Availability`, `AvailabilityDay`, `AvailabilitySlot` and
   `AvailabilityQuery` are exported.
+
+## [0.16.0] - 2026-12-02
+
+### Added
+
+- `business.get({ locale? })`: the business record (`BusinessInfo`) from
+  `GET /ext/v1/business`. Every text field is resolved for one locale, and a
+  field the owner never wrote is `null`. Needs the `business:read` scope.
+  `BusinessInfo`, `BusinessContact`, `BusinessLink`, `BusinessFaq` and
+  `BusinessTone` are exported.
+- `Product.imageUrls` and `Product.coverImageUrl`: ready-to-use image URLs for a
+  product's pictures. Both are optional in the type because an older API
+  does not send them.
 
 ## [0.15.0] - 2026-12-02
 

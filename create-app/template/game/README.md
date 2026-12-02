@@ -24,6 +24,7 @@ address (the one `bun run deploy` prints).
 | Route            | What it does                                                     |
 | ---------------- | ---------------------------------------------------------------- |
 | `GET /api/health` | Answers `{ "ok": true }`                                         |
+| `GET /api/me`     | `{ "signedIn": true, "email" }` or `{ "signedIn": false }`       |
 | `GET /api/score`  | The signed-in customer's best score, or `{ "best": null }`       |
 | `PUT /api/score`  | Saves `{ score }` when it beats the best; 401 if nobody is signed in |
 
@@ -43,6 +44,17 @@ address under `/_marcapony/`:
 The server never sees a password, a code or the session. It asks
 `identityOf(...)` who the request is from, and the platform limits
 `me.records` to that customer.
+
+## Running under the site mount
+
+The app is also served under the business's site at `/_apps/<slug>/`. There
+only the hosted sign-in page exists: the e-mail code routes and sign-out are
+not served, so the game offers the "Sign in" link, which comes back to the page
+the visitor was on (the default `returnTo`), and learns who signed in from
+`GET /api/me`. Signing out is not offered under the site mount; a visitor signs
+out on the app's own address. A visitor the business has not given the app to
+looks signed out there: the server gets no identity for them, so each sign-in
+round trip ends at the same prompt.
 
 ## What to change first
 
