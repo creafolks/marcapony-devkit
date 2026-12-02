@@ -25,6 +25,11 @@ On the site, the app takes the website's colours, radius and font:
 variables `src/ui/styles.css` uses. Inside the customer portal the portal's
 own theme (`src/ui/portal-theme.ts`) applies instead.
 
+The interface calls its own routes with relative paths (`api/products`, not
+`/api/products`), and `vite.config.ts` sets `base: './'`. The app is served on
+its own host and under the site's `/_apps/<slug>/` address, and only relative
+URLs work in both. Keep new calls and asset references relative.
+
 ## What to change first
 
 1. Replace the products example in `src/server/index.ts` and `src/ui/App.tsx`

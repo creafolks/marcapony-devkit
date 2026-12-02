@@ -56,6 +56,38 @@ describe('createClient', () => {
     expect(calls[0]?.url).toBe('https://x.test/ext/v1/site/theme')
   })
 
+  it('reads the business record in one locale', async () => {
+    const business = {
+      accountId: 'a1',
+      locale: 'tr',
+      defaultLocale: 'en',
+      locales: ['tr'],
+      name: 'Acme',
+      title: null,
+      summary: 'Bakes bread',
+      intro: null,
+      description: null,
+      notes: null,
+      tone: 'friendly',
+      timezone: 'Europe/Istanbul',
+      domain: 'acme.test',
+      siteUrl: 'https://acme.test',
+      logoUrl: null,
+      contact: { phone: null, email: 'hi@acme.test', address: null },
+      social: [{ label: 'Instagram', url: 'https://instagram.com/acme' }],
+      faqs: [],
+    }
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ data: business }),
+      jsonResponse({ data: business }),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    expect(await mp.business.get({ locale: 'tr' })).toEqual(business as never)
+    expect(calls[0]?.url).toBe('https://x.test/ext/v1/business?locale=tr')
+    await mp.business.get()
+    expect(calls[1]?.url).toBe('https://x.test/ext/v1/business')
+  })
+
   it('serializes list params and returns data + meta', async () => {
     const { fetch, calls } = makeFetch([
       jsonResponse({ data: [], meta: { page: 2, perPage: 10, total: 0 } }),

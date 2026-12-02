@@ -54,7 +54,7 @@ export function App() {
   const load = useCallback((day: string) => {
     setReservations(null)
     api<{ reservations: Reservation[]; truncated: boolean }>(
-      `/api/reservations?date=${encodeURIComponent(day)}`,
+      `api/reservations?date=${encodeURIComponent(day)}`,
     )
       .then((body) => {
         setReservations(body.reservations)
@@ -64,7 +64,7 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    api<Me>('/api/me')
+    api<Me>('api/me')
       .then(setMe)
       .catch((err: unknown) => {
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
@@ -91,7 +91,7 @@ export function App() {
     setMessage(null)
     try {
       const body = await api<{ simulated: boolean }>(
-        `/api/reservations/${encodeURIComponent(reservation.id)}/status`,
+        `api/reservations/${encodeURIComponent(reservation.id)}/status`,
         { body: { status, rejectionReason } },
       )
       setMessage(

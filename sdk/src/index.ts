@@ -39,6 +39,7 @@ export {
 } from './personas-handler.js'
 export { personaMarkdownToText, renderPersonaMarkdown } from './markdown.js'
 export type { AvailabilityBlocksResource, ReservationsResource } from './resources/reservations.js'
+export type { BusinessResource } from './resources/business.js'
 export type { RegionsResource, SiteResource } from './resources/site.js'
 export * from './errors.js'
 export { IDENTITY_HEADER, type Identity } from './identity.js'

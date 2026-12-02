@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { auth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
+import { createBrowserAuth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
 import { api, errorMessage } from './api'
 
 const ROUND_SECONDS = 5
+
+/**
+ * Where the app is mounted: `/_apps/<slug>` on a site's address, nothing on the
+ * app's own host. Only `auth.signInUrl()` works under a site's address.
+ */
+const mount = /^\/_apps\/[^/]+/.exec(location.pathname)?.[0] ?? ''
+const auth = createBrowserAuth({ base: mount })
 
 /**
  * Sign-in inside the app. `auth` calls routes Marcapony serves on the app's
@@ -105,9 +112,7 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
       {error ? <p className="error">{error}</p> : null}
       <p>
         {/* Password, Google and registration live on the full sign-in page. */}
-        <a href={auth.signInUrl({ returnTo: '/' })}>
-          {offer.emailCode ? 'Other ways to sign in' : 'Sign in'}
-        </a>
+        <a href={auth.signInUrl()}>{offer.emailCode ? 'Other ways to sign in' : 'Sign in'}</a>
         {offer.signUp === 'hosted' ? (
           <span className="muted"> (new accounts start there)</span>
         ) : null}
@@ -134,7 +139,7 @@ export function App() {
       setWho(null)
     }
     try {
-      setBest((await api<{ best: number | null }>('/api/score')).best)
+      setBest((await api<{ best: number | null }>('api/score')).best)
     } catch (err) {
       setError(errorMessage(err))
     }
@@ -156,7 +161,7 @@ export function App() {
 
   useEffect(() => {
     if (!finished || !who?.signedIn || !who.access) return
-    api<{ best: number }>('/api/score', { method: 'PUT', body: { score } })
+    api<{ best: number }>('api/score', { method: 'PUT', body: { score } })
       .then((saved) => setBest(saved.best))
       .catch((err: unknown) => setError(errorMessage(err)))
   }, [finished, who, score])

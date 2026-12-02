@@ -63,7 +63,7 @@ export function applySiteTheme(
 
 export function followSiteTheme(): void {
   if (window.parent !== window) return
-  api<SiteTheme | null>('/api/site-theme')
+  api<SiteTheme | null>('api/site-theme')
     .then((theme) => {
       if (theme) applySiteTheme(theme)
     })
