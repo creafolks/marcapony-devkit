@@ -514,7 +514,47 @@ customer. Declare the collections, deploy, and use them through
   goes offline at once and is kept for 30 days, and declaring it again brings
   it back. Leaving `collections` out changes nothing.
 
-#### Shared collections
+#### Account collections
+
+Data that belongs to the business rather than to one app (exchange rates, a
+menu, a price list) is better kept in an account collection: you define it once
+in the dashboard's Veriler page, automations fill it, and any app binds it by
+name instead of declaring it:
+
+```json
+{
+  "collections": [
+    { "name": "rates", "from": "account", "access": "read" },
+    { "name": "menu", "from": "account", "access": "write", "as": "todays_menu" }
+  ]
+}
+```
+
+- `access`: `read`, or `write` when the app is one of the collection's writers
+  (`team` on a team app, `server` on an app with its own server). The first
+  deploy with a write binding needs a person's approval on the app page.
+- `as`: the name your code uses (`mp.records('todays_menu')`); defaults to
+  `name`. Names must be unique across references and your own collections.
+- The collection's own `read` rule decides who sees it: `public`, `customers`
+  (customer apps) or `team` (team apps). A deploy is refused when the app's
+  audience cannot read it, or when the account has no collection of that name.
+- A `public` collection needs no grant. A `customers` or `team` one is read
+  through `mp.forRequest(request).records(name)` and needs a permission that
+  grants `records.shared.read` (customers) or `records.shared.team.read`
+  (members); a team write needs `records.shared.team.write`. Without it the
+  call answers 403.
+- Production reads and writes the live copy; every other environment the test
+  copy. Republishing an app never changes the data.
+
+#### Shared collections (inline, no longer accepted)
+
+Marcapony now refuses a deploy that declares a collection with
+`"scope": "shared"`, answering `collection_moved_to_account`, and the CLI
+reports it before the build: create the
+collection in Veriler and bind it as an account collection (above). Existing
+shared collections were moved to the account, and an app deployed before keeps
+working. The rest of this section describes the old form for reading older
+manifests.
 
 A collection with `"scope": "shared"` keeps records that belong to the app,
 not to one customer: a price list, today's menu, a schedule. Use it through
