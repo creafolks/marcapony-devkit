@@ -67,7 +67,9 @@ describe('createClient', () => {
     }
     const { fetch, calls } = makeFetch([jsonResponse({ data: availability })])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
-    expect(await mp.availability.list({ from: '2026-12-07', to: '2026-12-08' })).toEqual(availability)
+    expect(await mp.availability.list({ from: '2026-12-07', to: '2026-12-08' })).toEqual(
+      availability,
+    )
     expect(calls[0]?.url).toBe('https://x.test/ext/v1/availability?from=2026-12-07&to=2026-12-08')
   })
 
