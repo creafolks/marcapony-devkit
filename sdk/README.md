@@ -387,6 +387,27 @@ const theme = await mp.site.theme()
   portal, the `mp:theme` message takes priority: it follows the visitor's
   light or dark choice.
 
+## Open booking times
+
+`mp.availability.list()` (scope `availability:read`) answers which booking
+times are open, day by day, so a visitor can pick one:
+
+```ts
+const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' })
+// { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, isFullDay: false,
+//   bookableResourceId: null,
+//   days: [{ date: '2026-12-07', isOpen: true, slots: [{ time: '10:00', available: true }, …] }, …] }
+```
+
+- It never returns a booking, a customer or the reason a time is taken: a
+  booked, a blocked and an already past slot are all `available: false`. A
+  visitor-facing booking app needs only `availability:read` and
+  `reservations:write`; do not give it `reservations:read`.
+- At most 31 days per call. Closed days and days before `today` come back with
+  `isOpen: false` and no slots.
+- Book a time with `mp.reservations.create` and an `idempotencyKey`. A time
+  taken in between answers 409: read the day again and let the visitor choose.
+
 ## Managing products
 
 An `account` app with the `products:write` scope manages the catalog. So

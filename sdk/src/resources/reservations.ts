@@ -1,7 +1,9 @@
 import { path } from '../path.js'
 import { create, get, list, update, type Transport } from '../transport.js'
 import type {
+  Availability,
   AvailabilityBlock,
+  AvailabilityQuery,
   CreatedReservation,
   CreateReservationInput,
   ListParams,
@@ -39,5 +41,17 @@ export function availabilityBlocksResource(t: Transport) {
   }
 }
 
+export function availabilityResource(t: Transport) {
+  return {
+    /**
+     * Open and taken booking times per day (scope `availability:read`). Shows
+     * that a time is taken, never a booking or who made it, so a visitor-facing
+     * booking app needs no `reservations:read`.
+     */
+    list: (query: AvailabilityQuery): Promise<Availability> => get(t, path`/availability`, query),
+  }
+}
+
 export type ReservationsResource = ReturnType<typeof reservationsResource>
 export type AvailabilityBlocksResource = ReturnType<typeof availabilityBlocksResource>
+export type AvailabilityResource = ReturnType<typeof availabilityResource>
