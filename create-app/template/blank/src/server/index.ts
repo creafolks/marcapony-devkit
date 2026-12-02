@@ -1,5 +1,10 @@
 import { Hono } from 'hono'
-import { errorResponse, marcaponyFromEnv, type MarcaponyBindings } from './marcapony'
+import {
+  errorResponse,
+  marcaponyFromEnv,
+  siteThemeResponse,
+  type MarcaponyBindings,
+} from './marcapony'
 
 /**
  * The app's server. Only `/api/*` reaches this worker — everything else is
@@ -9,6 +14,7 @@ import { errorResponse, marcaponyFromEnv, type MarcaponyBindings } from './marca
 const app = new Hono<{ Bindings: MarcaponyBindings }>()
 
 app.get('/api/health', (c) => c.json({ ok: true }))
+app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
 /**
  * Example read. The app key never leaves the server: the browser calls this

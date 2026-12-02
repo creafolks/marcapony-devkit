@@ -54,6 +54,20 @@ export async function identityOf(
 }
 
 /**
+ * The website's theme for the interface (`/api/site-theme`), read with the app
+ * key so the browser never holds it. Null when the key lacks `site:read` or
+ * there is no key (local dev without `bun run link`): the interface then keeps
+ * its default look.
+ */
+export async function siteThemeResponse(env: MarcaponyBindings): Promise<Response> {
+  try {
+    return Response.json(await marcaponyFromEnv(env).site.theme())
+  } catch {
+    return Response.json(null)
+  }
+}
+
+/**
  * Turns a failed call into a JSON answer for the browser. A Marcapony error
  * keeps its status (401 not signed in, 403 not allowed, 404, 422 invalid
  * input, 429) so the interface can tell the visitor what happened; anything
