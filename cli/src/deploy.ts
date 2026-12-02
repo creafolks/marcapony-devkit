@@ -20,7 +20,11 @@ import {
   type DeploymentView,
   type SourceHead,
 } from './api.js'
-import { collectionPlacementProblem, collectionProblems } from './collections.js'
+import {
+  collectionPlacementProblem,
+  collectionProblems,
+  inlineSharedProblem,
+} from './collections.js'
 import { signInProblems } from './sign-in.js'
 import {
   CONFIG_FILE,
@@ -390,7 +394,12 @@ export async function warnIfKeyExpiring(
 /** A mistake in `collections` is reported before the build, with every problem at once. */
 function refuseInvalidCollections(config: MarcaponyConfig): void {
   const placement = collectionPlacementProblem(config)
-  const problems = [...collectionProblems(config.collections), ...(placement ? [placement] : [])]
+  const inline = inlineSharedProblem(config.collections)
+  const problems = [
+    ...collectionProblems(config.collections),
+    ...(placement ? [placement] : []),
+    ...(inline ? [inline] : []),
+  ]
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} under collections:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,

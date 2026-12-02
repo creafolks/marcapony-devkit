@@ -245,6 +245,21 @@ const SHARED_RULES: Record<string, { read: readonly string[]; write: readonly st
  * the file states can be checked here: when `dataAccess` is omitted the stored
  * one applies, and the platform checks that.
  */
+/**
+ * Shared data belongs to the account now: the platform refuses an inline
+ * `scope: "shared"` declaration, so say so before the build. Kept apart from
+ * the shape rules, which still accept the form (older manifests parse).
+ */
+export function inlineSharedProblem(collections: unknown): string | null {
+  if (!Array.isArray(collections)) return null
+  for (const collection of collections as unknown[]) {
+    if (!isObject(collection) || isReference(collection) || collection.scope !== 'shared') continue
+    const name = String(collection.name)
+    return `collection_moved_to_account: collection "${name}" is shared data, which now belongs to the account. Create it under "Veriler" in the dashboard and bind it with { "name": "${name}", "from": "account", "access": "read" } ("write" where the app writes it)`
+  }
+  return null
+}
+
 export function collectionPlacementProblem(config: {
   collections?: unknown
   dataAccess?: string

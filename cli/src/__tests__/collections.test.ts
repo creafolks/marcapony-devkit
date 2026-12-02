@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { CliError } from '../api'
-import { collectionPlacementProblem, collectionProblems } from '../collections'
+import {
+  collectionPlacementProblem,
+  collectionProblems,
+  inlineSharedProblem,
+} from '../collections'
 import { runDeployDetailed } from '../deploy'
 import { readFileSync } from 'node:fs'
 
@@ -108,6 +112,24 @@ describe('collectionPlacementProblem', () => {
     expect(collectionPlacementProblem({ collections: [ENTRIES], dataAccess: 'team' })).toContain(
       '"dataAccess": "customer"',
     )
+  })
+})
+
+describe('inlineSharedProblem', () => {
+  it('refuses an inline shared declaration with the reference to write', () => {
+    const problem = inlineSharedProblem([
+      ENTRIES,
+      { name: 'rates', scope: 'shared', read: 'public', write: ['feed'] },
+    ])
+    expect(problem).toStartWith('collection_moved_to_account: collection "rates"')
+    expect(problem).toContain('{ "name": "rates", "from": "account", "access": "read" }')
+  })
+
+  it('takes customer collections, references and an absent field', () => {
+    expect(
+      inlineSharedProblem([ENTRIES, { name: 'rates', from: 'account', access: 'read' }]),
+    ).toBeNull()
+    expect(inlineSharedProblem(undefined)).toBeNull()
   })
 })
 

@@ -495,13 +495,19 @@ name instead of declaring it:
 - The collection's own `read` rule decides who sees it: `public`, `customers`
   (customer apps) or `team` (team apps). A deploy is refused when the app's
   audience cannot read it, or when the account has no collection of that name.
+- A `public` collection needs no grant. A `customers` or `team` one is read
+  through `mp.forRequest(request).records(name)` and needs a permission that
+  grants `records.shared.read` (customers) or `records.shared.team.read`
+  (members); a team write needs `records.shared.team.write`. Without it the
+  call answers 403.
 - Production reads and writes the live copy; every other environment the test
   copy. Republishing an app never changes the data.
 
 #### Shared collections (inline, no longer accepted)
 
 Marcapony now refuses a deploy that declares a collection with
-`"scope": "shared"`, answering `collection_moved_to_account`: create the
+`"scope": "shared"`, answering `collection_moved_to_account`, and the CLI
+reports it before the build: create the
 collection in Veriler and bind it as an account collection (above). Existing
 shared collections were moved to the account, and an app deployed before keeps
 working. The rest of this section describes the old form for reading older
