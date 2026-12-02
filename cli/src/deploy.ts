@@ -393,13 +393,10 @@ export async function warnIfKeyExpiring(
  */
 /** A mistake in `collections` is reported before the build, with every problem at once. */
 function refuseInvalidCollections(config: MarcaponyConfig): void {
-  const placement = collectionPlacementProblem(config)
+  // An inline shared declaration has to go, so its placement rules are moot.
   const inline = inlineSharedProblem(config.collections)
-  const problems = [
-    ...collectionProblems(config.collections),
-    ...(placement ? [placement] : []),
-    ...(inline ? [inline] : []),
-  ]
+  const placement = inline ?? collectionPlacementProblem(config)
+  const problems = [...collectionProblems(config.collections), ...(placement ? [placement] : [])]
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} under collections:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,

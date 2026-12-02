@@ -3,11 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { CliError } from '../api'
-import {
-  collectionPlacementProblem,
-  collectionProblems,
-  inlineSharedProblem,
-} from '../collections'
+import { collectionPlacementProblem, collectionProblems, inlineSharedProblem } from '../collections'
 import { runDeployDetailed } from '../deploy'
 import { readFileSync } from 'node:fs'
 

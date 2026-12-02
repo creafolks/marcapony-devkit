@@ -240,12 +240,6 @@ const SHARED_RULES: Record<string, { read: readonly string[]; write: readonly st
 }
 
 /**
- * A customer collection belongs to an app that serves signed-in customers; a
- * shared one may use the rules its app's data access can serve. Only a value
- * the file states can be checked here: when `dataAccess` is omitted the stored
- * one applies, and the platform checks that.
- */
-/**
  * Shared data belongs to the account now: the platform refuses an inline
  * `scope: "shared"` declaration, so say so before the build. Kept apart from
  * the shape rules, which still accept the form (older manifests parse).
@@ -260,6 +254,12 @@ export function inlineSharedProblem(collections: unknown): string | null {
   return null
 }
 
+/**
+ * A customer collection belongs to an app that serves signed-in customers; a
+ * shared one may use the rules its app's data access can serve. Only a value
+ * the file states can be checked here: when `dataAccess` is omitted the stored
+ * one applies, and the platform checks that.
+ */
 export function collectionPlacementProblem(config: {
   collections?: unknown
   dataAccess?: string
