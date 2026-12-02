@@ -387,6 +387,29 @@ const theme = await mp.site.theme()
   portal, the `mp:theme` message takes priority: it follows the visitor's
   light or dark choice.
 
+## The business record
+
+`mp.business.get()` (scope `business:read`) answers what the business is and
+how it operates, so an app can write in its voice and show its details:
+
+```ts
+const business = await mp.business.get({ locale: 'en' })
+// { name, title, summary, intro, notes, tone, timezone, siteUrl, logoUrl,
+//   contact: { phone, email, address } | null, social: [{ label, url }],
+//   faqs: [{ id, question, answer, order, source }], … }
+```
+
+- Every text field is resolved for one locale: the requested `locale`, else the
+  account's default, never a merge. A `locale` the site does not serve is
+  rejected with a 400 `validation_failed` error.
+- A field the owner never wrote is `null`, and an empty section is `[]` or
+  `null`. Nothing is padded with a placeholder, so show "not provided" instead
+  of a blank line.
+- `timezone` is the IANA zone the business runs on; read opening hours and
+  booking times in it.
+- The business authorized your key, so the answer is not limited to what the
+  site shows to search engines and assistants.
+
 ## Managing products
 
 An `account` app with the `products:write` scope manages the catalog. So

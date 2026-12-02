@@ -22,7 +22,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('/api/products')
+    fetch('api/products')
       .then(async (res) => {
         const body = (await res.json()) as { products?: Product[]; error?: string }
         if (!res.ok) throw new Error(body.error ?? `Request failed with status ${res.status}`)

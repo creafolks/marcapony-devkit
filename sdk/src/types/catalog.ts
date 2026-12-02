@@ -42,6 +42,14 @@ export interface Product {
   imageIds: string[]
   coverImageId: string | null
   /**
+   * Ready-to-use image URLs. Images deleted since they were attached are left
+   * out, so this is NOT index-aligned with `imageIds`: never pair the two by
+   * position. Older APIs omit this field; treat a missing value as no URLs.
+   */
+  imageUrls?: string[]
+  /** The cover image URL, or null without one. Older APIs omit this field. */
+  coverImageUrl?: string | null
+  /**
    * Where the product was created, the customer who created it and the app it
    * came through. Only present for an app that manages products (data access
    * "account" and the `products:write` scope).

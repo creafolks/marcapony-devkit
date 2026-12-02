@@ -5,6 +5,7 @@ import { Transport } from './transport.js'
 import type { RecordData } from './types/index.js'
 import { blogAuthorsResource, type BlogAuthorsResource } from './resources/blog-authors.js'
 import { blogCategoriesResource, type BlogCategoriesResource } from './resources/blog-categories.js'
+import { businessResource, type BusinessResource } from './resources/business.js'
 import {
   categoriesResource,
   highlightedProductsResource,
@@ -78,6 +79,7 @@ export interface MarcaponyClient {
   /** A client that acts as the signed-in person of this request: `me` for a customer, the account groups for a team member. */
   forRequest: (request: Request) => ScopedClient
   site: SiteResource
+  business: BusinessResource
   regions: RegionsResource
   products: ProductsResource
   categories: CategoriesResource
@@ -147,6 +149,7 @@ export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
       }
     },
     site: siteResource(t),
+    business: businessResource(t),
     regions: regionsResource(t),
     products: productsResource(t),
     categories: categoriesResource(t),

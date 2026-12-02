@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { auth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
+import { createBrowserAuth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
 import { api, errorMessage } from './api'
 
 const ROUND_SECONDS = 5
+
+/**
+ * Where the app is mounted: `/_apps/<slug>` on a site's address, nothing on the
+ * app's own host. Only `auth.signInUrl()` works under a site's address.
+ */
+const mount = /^\/_apps\/[^/]+/.exec(location.pathname)?.[0] ?? ''
+const auth = createBrowserAuth({ base: mount })
+
+/** What a visitor gets under a site's address, where only the hosted sign-in page exists. */
+const HOSTED_ONLY: SignInOptions = { emailCode: false, signUp: 'hosted', google: false }
 
 /**
  * Sign-in inside the app. `auth` calls routes Marcapony serves on the app's
@@ -105,9 +115,7 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
       {error ? <p className="error">{error}</p> : null}
       <p>
         {/* Password, Google and registration live on the full sign-in page. */}
-        <a href={auth.signInUrl({ returnTo: '/' })}>
-          {offer.emailCode ? 'Other ways to sign in' : 'Sign in'}
-        </a>
+        <a href={auth.signInUrl()}>{offer.emailCode ? 'Other ways to sign in' : 'Sign in'}</a>
         {offer.signUp === 'hosted' ? (
           <span className="muted"> (new accounts start there)</span>
         ) : null}
@@ -126,15 +134,32 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    try {
-      const state = await auth.me()
-      setWho(state)
-      if (!state.signedIn) setOffer(await auth.options())
-    } catch {
-      setWho(null)
+    if (mount !== '') {
+      // `me()` and `options()` are not served under a site's address: ask this
+      // app's own server who is signed in, and offer the hosted sign-in page.
+      try {
+        const me = await api<{ signedIn: boolean; email?: string }>('api/me')
+        if (me.signedIn && me.email) {
+          setWho({ signedIn: true, email: me.email, name: null, access: true })
+        } else {
+          setWho({ signedIn: false })
+          setOffer(HOSTED_ONLY)
+        }
+      } catch {
+        setWho({ signedIn: false })
+        setOffer(HOSTED_ONLY)
+      }
+    } else {
+      try {
+        const state = await auth.me()
+        setWho(state)
+        if (!state.signedIn) setOffer(await auth.options())
+      } catch {
+        setWho(null)
+      }
     }
     try {
-      setBest((await api<{ best: number | null }>('/api/score')).best)
+      setBest((await api<{ best: number | null }>('api/score')).best)
     } catch (err) {
       setError(errorMessage(err))
     }
@@ -156,7 +181,7 @@ export function App() {
 
   useEffect(() => {
     if (!finished || !who?.signedIn || !who.access) return
-    api<{ best: number }>('/api/score', { method: 'PUT', body: { score } })
+    api<{ best: number }>('api/score', { method: 'PUT', body: { score } })
       .then((saved) => setBest(saved.best))
       .catch((err: unknown) => setError(errorMessage(err)))
   }, [finished, who, score])
@@ -212,9 +237,11 @@ export function App() {
       {who?.signedIn && who.access ? (
         <p className="actions">
           <span className="muted">Signed in as {who.name ?? who.email}</span>
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          {mount === '' ? (
+            <button type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          ) : null}
         </p>
       ) : null}
       {who && !who.signedIn && offer ? (
