@@ -135,10 +135,20 @@ export function App() {
 
   const refresh = useCallback(async () => {
     if (mount !== '') {
-      // `me()` and `options()` are not served under a site's address, so the
-      // visitor is offered the hosted sign-in page and nothing else.
-      setWho({ signedIn: false })
-      setOffer(HOSTED_ONLY)
+      // `me()` and `options()` are not served under a site's address: ask this
+      // app's own server who is signed in, and offer the hosted sign-in page.
+      try {
+        const me = await api<{ signedIn: boolean; email?: string }>('api/me')
+        if (me.signedIn && me.email) {
+          setWho({ signedIn: true, email: me.email, name: null, access: true })
+        } else {
+          setWho({ signedIn: false })
+          setOffer(HOSTED_ONLY)
+        }
+      } catch {
+        setWho({ signedIn: false })
+        setOffer(HOSTED_ONLY)
+      }
     } else {
       try {
         const state = await auth.me()
@@ -227,9 +237,11 @@ export function App() {
       {who?.signedIn && who.access ? (
         <p className="actions">
           <span className="muted">Signed in as {who.name ?? who.email}</span>
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          {mount === '' ? (
+            <button type="button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          ) : null}
         </p>
       ) : null}
       {who && !who.signedIn && offer ? (
