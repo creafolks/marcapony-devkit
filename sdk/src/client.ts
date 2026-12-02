@@ -36,8 +36,10 @@ import { recordsResource, type RecordCollectionClient } from './resources/record
 import { postsResource, type PostsResource } from './resources/posts.js'
 import {
   availabilityBlocksResource,
+  availabilityResource,
   reservationsResource,
   type AvailabilityBlocksResource,
+  type AvailabilityResource,
   type ReservationsResource,
 } from './resources/reservations.js'
 import {
@@ -88,6 +90,8 @@ export interface MarcaponyClient {
   customers: CustomersResource
   reservations: ReservationsResource
   availabilityBlocks: AvailabilityBlocksResource
+  /** Open and taken booking times (scope `availability:read`); no booking details. */
+  availability: AvailabilityResource
   orders: OrdersResource
   paymentLinks: PaymentLinksResource
   discounts: DiscountsResource
@@ -158,6 +162,7 @@ export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
     customers: customersResource(t),
     reservations: reservationsResource(t),
     availabilityBlocks: availabilityBlocksResource(t),
+    availability: availabilityResource(t),
     orders: ordersResource(t),
     paymentLinks: paymentLinksResource(t),
     discounts: discountsResource(t),

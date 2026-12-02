@@ -1,7 +1,9 @@
 import { path } from '../path.js'
 import { create, get, list, update, type Transport } from '../transport.js'
 import type {
+  Availability,
   AvailabilityBlock,
+  AvailabilityQuery,
   CreatedReservation,
   CreateReservationInput,
   ListParams,
@@ -34,10 +36,27 @@ export function reservationsResource(t: Transport) {
 
 export function availabilityBlocksResource(t: Transport) {
   return {
-    /** The account's closed periods and blocked times. */
+    /**
+     * The account's closed periods and blocked times, titles included. For
+     * account-wide apps, or a team member through `forRequest(request)`; other
+     * apps without an identity get 403 `identity_required`. A visitor-facing app
+     * reads open times with `availability.list()` instead.
+     */
     list: (): Promise<AvailabilityBlock[]> => get(t, path`/availability-blocks`),
+  }
+}
+
+export function availabilityResource(t: Transport) {
+  return {
+    /**
+     * Open and taken booking times per day (scope `availability:read`). Shows
+     * that a time is taken, never a booking or who made it, so a visitor-facing
+     * booking app needs no `reservations:read`.
+     */
+    list: (query: AvailabilityQuery): Promise<Availability> => get(t, path`/availability`, query),
   }
 }
 
 export type ReservationsResource = ReturnType<typeof reservationsResource>
 export type AvailabilityBlocksResource = ReturnType<typeof availabilityBlocksResource>
+export type AvailabilityResource = ReturnType<typeof availabilityResource>

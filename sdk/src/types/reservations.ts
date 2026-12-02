@@ -32,6 +32,44 @@ export interface AvailabilityBlock {
   createdAt: string
 }
 
+/** Query for `availability.list()`. Both dates `YYYY-MM-DD`, at most 31 days apart (both included). */
+export interface AvailabilityQuery {
+  from: string
+  to: string
+  /**
+   * Reads one person's grid when the account books per person. Booking that
+   * person is not available to apps yet: `reservations.create` takes no resource.
+   */
+  bookableResourceId?: string
+}
+
+/** One bookable time. `available: false` means taken, blocked or past: never why, never by whom. */
+export interface AvailabilitySlot {
+  /** HH:mm, wall-clock in `Availability.timezone`. */
+  time: string
+  available: boolean
+}
+
+export interface AvailabilityDay {
+  /** YYYY-MM-DD */
+  date: string
+  /** False (with no slots) when nothing is bookable: closed, before `today`, or every time taken. */
+  isOpen: boolean
+  slots: AvailabilitySlot[]
+}
+
+/** Open and taken booking times, without anything about the bookings behind them. */
+export interface Availability {
+  timezone: string
+  /** The business's local date, YYYY-MM-DD. */
+  today: string
+  /** Minutes per slot. */
+  slotDuration: number
+  isFullDay: boolean
+  bookableResourceId: string | null
+  days: AvailabilityDay[]
+}
+
 export interface CreateReservationInput {
   customerId?: string
   customerName: string

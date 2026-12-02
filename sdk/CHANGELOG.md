@@ -4,6 +4,19 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.17.0] - 2026-12-03
+
+### Added
+
+- `availability.list({ from, to, bookableResourceId? })`: open and taken
+  booking times per day (at most 31 days per call), for an app that lets a
+  visitor pick a time. It says only whether a time is open; a booked, a
+  blocked and a past slot are all `available: false`, and nothing about the
+  bookings behind them is returned. Needs the new `availability:read` scope,
+  so a visitor-facing booking app no longer needs `reservations:read`.
+  `Availability`, `AvailabilityDay`, `AvailabilitySlot` and
+  `AvailabilityQuery` are exported.
+
 ## [0.16.0] - 2026-12-02
 
 ### Added

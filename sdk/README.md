@@ -132,7 +132,7 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 | Client                       | Calls                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
-| `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
+| `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `availabilityBlocks.list`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
 
 - `identity()` is for display; the platform enforces access on every call.
   `who.can(id)` checks a permission from your `marcapony.json`, and
@@ -386,6 +386,34 @@ const theme = await mp.site.theme()
 - Call it on your server and hand the result to your interface. Inside the
   portal, the `mp:theme` message takes priority: it follows the visitor's
   light or dark choice.
+
+## Open booking times
+
+`mp.availability.list()` (scope `availability:read`) answers which booking
+times are open, day by day, so a visitor can pick one:
+
+```ts
+const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' })
+// { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, isFullDay: false,
+//   bookableResourceId: null,
+//   days: [{ date: '2026-12-07', isOpen: true, slots: [{ time: '10:00', available: true }, …] }, …] }
+```
+
+- It never returns a booking, a customer or the reason a time is taken: a
+  booked, a blocked and an already past slot are all `available: false`. A
+  visitor-facing booking app needs only `availability:read` and
+  `reservations:write`; do not give it `reservations:read`.
+- At most 31 days per call. A day with nothing bookable (closed, before
+  `today`, or every time taken) comes back with `isOpen: false` and no slots,
+  so do not tell visitors the business is closed on such a day: say there is
+  no open time.
+- Call it on the base client (`mp.availability`), never through
+  `mp.forRequest(request)`: a signed-in identity is refused with 403.
+- Book a time with `mp.reservations.create` and an `idempotencyKey`. A time
+  taken in between answers 409: read the day again and let the visitor choose.
+- `bookableResourceId` only reads one person's grid. Booking that person is
+  not available to apps yet (`reservations.create` takes no resource), so a
+  per-person booking flow cannot be finished from an app today.
 
 ## The business record
 

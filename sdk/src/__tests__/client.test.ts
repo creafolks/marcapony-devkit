@@ -56,6 +56,23 @@ describe('createClient', () => {
     expect(calls[0]?.url).toBe('https://x.test/ext/v1/site/theme')
   })
 
+  it('reads open booking times for a date range', async () => {
+    const availability = {
+      timezone: 'Europe/Istanbul',
+      today: '2026-12-07',
+      slotDuration: 30,
+      isFullDay: false,
+      bookableResourceId: null,
+      days: [{ date: '2026-12-07', isOpen: true, slots: [{ time: '10:00', available: true }] }],
+    }
+    const { fetch, calls } = makeFetch([jsonResponse({ data: availability })])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    expect(await mp.availability.list({ from: '2026-12-07', to: '2026-12-08' })).toEqual(
+      availability,
+    )
+    expect(calls[0]?.url).toBe('https://x.test/ext/v1/availability?from=2026-12-07&to=2026-12-08')
+  })
+
   it('reads the business record in one locale', async () => {
     const business = {
       accountId: 'a1',
