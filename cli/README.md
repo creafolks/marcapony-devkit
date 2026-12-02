@@ -498,7 +498,14 @@ name instead of declaring it:
 - Production reads and writes the live copy; every other environment the test
   copy. Republishing an app never changes the data.
 
-#### Shared collections
+#### Shared collections (inline, no longer accepted)
+
+Marcapony now refuses a deploy that declares a collection with
+`"scope": "shared"`, answering `collection_moved_to_account`: create the
+collection in Veriler and bind it as an account collection (above). Existing
+shared collections were moved to the account, and an app deployed before keeps
+working. The rest of this section describes the old form for reading older
+manifests.
 
 A collection with `"scope": "shared"` keeps records that belong to the app,
 not to one customer: a price list, today's menu, a schedule. Use it through

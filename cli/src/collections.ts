@@ -259,7 +259,7 @@ export function collectionPlacementProblem(config: {
     const name = String(collection.name)
     if ((collection.scope ?? 'customer') === 'customer') {
       if (dataAccess !== 'customer') {
-        return `collection "${name}" keeps data for signed-in customers, so the app must have "dataAccess": "customer" (it is "${dataAccess}"). Declare it with "scope": "shared" to keep data that belongs to the app`
+        return `collection "${name}" keeps data for signed-in customers, so the app must have "dataAccess": "customer" (it is "${dataAccess}"). Data that belongs to the business goes in an account collection, bound with { "name": "${name}", "from": "account", "access": "read" }`
       }
       continue
     }
