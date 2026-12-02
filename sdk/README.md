@@ -132,7 +132,7 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 | Client                       | Calls                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
-| `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
+| `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `availabilityBlocks.list`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
 
 - `identity()` is for display; the platform enforces access on every call.
   `who.can(id)` checks a permission from your `marcapony.json`, and

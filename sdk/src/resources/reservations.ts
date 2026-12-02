@@ -37,9 +37,10 @@ export function reservationsResource(t: Transport) {
 export function availabilityBlocksResource(t: Transport) {
   return {
     /**
-     * The account's closed periods and blocked times, titles included. Only for
-     * account-wide apps: other apps get 403 `identity_required`. A visitor-facing
-     * app reads open times with `availability.list()` instead.
+     * The account's closed periods and blocked times, titles included. For
+     * account-wide apps, or a team member through `forRequest(request)`; other
+     * apps without an identity get 403 `identity_required`. A visitor-facing app
+     * reads open times with `availability.list()` instead.
      */
     list: (): Promise<AvailabilityBlock[]> => get(t, path`/availability-blocks`),
   }
