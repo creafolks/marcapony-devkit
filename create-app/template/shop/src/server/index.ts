@@ -1,6 +1,11 @@
 import { Hono, type Context } from 'hono'
 import type { PaymentLinkLineItem, Product } from 'marcapony-sdk'
-import { errorResponse, marcaponyFromEnv, type MarcaponyBindings } from './marcapony'
+import {
+  errorResponse,
+  marcaponyFromEnv,
+  siteThemeResponse,
+  type MarcaponyBindings,
+} from './marcapony'
 
 /**
  * A small public shop: the catalog, a cart kept in the browser, and a checkout
@@ -61,6 +66,7 @@ async function cartFingerprint(quantities: Map<string, number>): Promise<string>
 }
 
 app.get('/api/health', (c) => c.json({ ok: true }))
+app.get('/api/site-theme', (c) => siteThemeResponse(c.env))
 
 app.get('/api/catalog', async (c) => {
   const mp = marcaponyFromEnv(c.env)

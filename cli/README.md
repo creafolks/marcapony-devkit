@@ -311,6 +311,48 @@ marcapony app env delete BOOKING_WEBHOOK_URL
 - For local development, keep your own values in your local env file. Nothing
   downloads secrets.
 
+### Settings for installed apps
+
+An app that other accounts install from the Hub can't be configured from their
+terminal. Declare what the installing account fills in under `settings` in
+`marcapony.json`. The dashboard turns the list into a form on install, and each
+answer becomes a value of the installed app's environment, read as `env.NAME`.
+
+```json
+{
+  "settings": [
+    {
+      "name": "BOOKING_EMAIL",
+      "type": "text",
+      "label": { "tr": "Rezervasyon e-postası", "en": "Booking e-mail" },
+      "required": true
+    },
+    {
+      "name": "CURRENCY",
+      "type": "select",
+      "label": { "tr": "Para birimi", "en": "Currency" },
+      "default": "TRY",
+      "options": [
+        { "value": "TRY", "label": { "tr": "Türk lirası", "en": "Turkish lira" } },
+        { "value": "EUR", "label": { "tr": "Euro", "en": "Euro" } }
+      ]
+    },
+    { "name": "PAYMENT_KEY", "type": "secret", "label": { "tr": "Ödeme anahtarı" } }
+  ]
+}
+```
+
+- Types: `text`, `textarea`, `number`, `toggle`, `select`, `color`, `url` and
+  `secret`. Every value reaches the app as a string: `"true"` or `"false"` for a
+  toggle, a number such as `"12"` or `"1.5"`, a color such as `"#1a2b3c"`.
+- `label` needs Turkish (`tr`); English (`en`) is optional. `help` takes the same
+  shape.
+- A `select` lists its `options`. A `secret` has no `default` and is never shown
+  again after saving.
+- Names follow the rules above. Up to 30 settings.
+- On your own app, `settings` changes nothing: set values with
+  `marcapony app env set` as usual.
+
 ## Scripts and agents
 
 Every command takes `--json` and prints one JSON object on stdout (progress goes
@@ -377,6 +419,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `signIn`             | no       | Portal apps: `required` (default) or `optional`; see below                      |
 | `signInScreen`       | no       | Portal apps: how the sign-in pages look for this app's visitors; see below      |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
+| `settings`           | no       | What an account fills in when it installs the app from the Hub; see "Settings for installed apps" |
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.

@@ -41,6 +41,21 @@ describe('createClient', () => {
     expect((calls[0]?.init.headers as Record<string, string>)?.Authorization).toBe(`Bearer ${KEY}`)
   })
 
+  it('reads the site theme', async () => {
+    const theme = {
+      light: { primary: 'rgb(10 10 10)' },
+      dark: null,
+      defaultAppearance: 'light',
+      radius: '0.75rem',
+      fonts: { heading: 'Inter', body: 'Inter' },
+      fontStylesheetUrl: 'https://fonts.googleapis.com/css2?family=Inter&display=swap',
+    }
+    const { fetch, calls } = makeFetch([jsonResponse({ data: theme })])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    expect(await mp.site.theme()).toEqual(theme as never)
+    expect(calls[0]?.url).toBe('https://x.test/ext/v1/site/theme')
+  })
+
   it('serializes list params and returns data + meta', async () => {
     const { fetch, calls } = makeFetch([
       jsonResponse({ data: [], meta: { page: 2, perPage: 10, total: 0 } }),

@@ -9,15 +9,21 @@ Create the app under **My Apps** with:
 
 - **Placement:** public (`placement` is not set in `marcapony.json`)
 - **Data access:** visitor
-- **Scopes:** `products:read`
+- **Scopes:** `products:read`, `site:read`
 - **Permissions:** none
 
 ## Routes
 
-| Route               | What it does                       |
-| ------------------- | ---------------------------------- |
-| `GET /api/health`   | Answers `{ "ok": true }`           |
-| `GET /api/products` | Up to 12 published products of the account |
+| Route                 | What it does                                   |
+| --------------------- | ---------------------------------------------- |
+| `GET /api/health`     | Answers `{ "ok": true }`                       |
+| `GET /api/site-theme` | The website's theme, or null without `site:read` |
+| `GET /api/products`   | Up to 12 published products of the account     |
+
+On the site, the app takes the website's colours, radius and font:
+`src/ui/site-theme.ts` reads `/api/site-theme` and writes them onto the CSS
+variables `src/ui/styles.css` uses. Inside the customer portal the portal's
+own theme (`src/ui/portal-theme.ts`) applies instead.
 
 ## What to change first
 

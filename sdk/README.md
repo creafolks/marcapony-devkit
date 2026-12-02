@@ -362,6 +362,31 @@ set in the dashboard):
 
 A deploy can only narrow it; widening is done in the dashboard.
 
+## The site's look
+
+`mp.site.theme()` (scope `site:read`) answers the website's active theme, so
+an app shown on the site can look like it:
+
+```ts
+const theme = await mp.site.theme()
+// { light: { primary: 'rgb(37 99 235)', … }, dark: null, defaultAppearance: 'light',
+//   radius: '0.5rem', fonts: { heading: 'Playfair Display', body: 'Inter' },
+//   fontStylesheetUrl: 'https://fonts.googleapis.com/css2?…' }
+```
+
+- Colours are CSS `rgb(R G B)` strings with the names the customer portal
+  sends a framed app as `mp:theme` (`primaryForeground` goes on
+  `--primary-foreground`). A colour the theme stores in a form that does not
+  parse is left out, so keep a default for every key.
+- `dark` is null when the theme has no dark palette; `defaultAppearance` says
+  whether the palette reads as light or dark.
+- Load `fontStylesheetUrl` (when not null) with a `<link rel="stylesheet">`
+  before using `fonts`.
+- An account without a theme answers the platform default theme.
+- Call it on your server and hand the result to your interface. Inside the
+  portal, the `mp:theme` message takes priority: it follows the visitor's
+  light or dark choice.
+
 ## Managing products
 
 An `account` app with the `products:write` scope manages the catalog. So
