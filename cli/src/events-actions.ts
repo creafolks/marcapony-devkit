@@ -69,6 +69,12 @@ export interface ActionDeclaration {
 }
 
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
+/**
+ * Plain segments only: the platform calls `<actionsPath>/<action>`, so a
+ * trailing slash, a dot segment, a query or an encoded character would name a
+ * path other than the one written.
+ */
+const ACTIONS_PATH_PATTERN = /^(\/[A-Za-z0-9_-]+)+$/
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,47}$/
 const EVENT_KEYS = ['name', 'label', 'description', 'fields']
 const ACTION_KEYS = [
@@ -244,12 +250,11 @@ function actionsPathProblems(actionsPath: unknown): string[] {
   if (actionsPath === undefined) return []
   if (
     typeof actionsPath !== 'string' ||
-    !actionsPath.startsWith('/') ||
-    actionsPath.length < 2 ||
-    actionsPath.length > MAX_ACTIONS_PATH_CHARS
+    actionsPath.length > MAX_ACTIONS_PATH_CHARS ||
+    !ACTIONS_PATH_PATTERN.test(actionsPath)
   ) {
     return [
-      `actionsPath must be a path that starts with / (at most ${MAX_ACTIONS_PATH_CHARS} characters), such as ${DEFAULT_ACTIONS_PATH}`,
+      `actionsPath must be a path of plain segments (letters, digits, - and _, at most ${MAX_ACTIONS_PATH_CHARS} characters, no trailing /), such as ${DEFAULT_ACTIONS_PATH}`,
     ]
   }
   if (`${actionsPath}/`.startsWith(RESERVED_PATH_PREFIX)) {

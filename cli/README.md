@@ -525,7 +525,8 @@ that is not live yet; until then a deploy that declares them is refused.
 - `permission`: one of the ids under `permissions`. On a team app, a person
   needs it to call the action.
 - `actionsPath`: where the platform sends the calls, as
-  `POST <actionsPath>/<action>`. It may not be under `/_marcapony/`. List it
+  `POST <actionsPath>/<action>`. Plain segments of letters, digits, `-` and
+  `_`, without a trailing slash, and not under `/_marcapony/`. List it
   under `routes.server` (for example `/_actions/*`) so the calls always reach
   the server.
 

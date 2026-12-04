@@ -348,10 +348,10 @@
     },
     "actionsPath": {
       "type": "string",
-      "pattern": "^/(?!_marcapony(/|$)).+",
+      "pattern": "^(?!/_marcapony(/|$))(/[A-Za-z0-9_-]+)+$",
       "maxLength": 200,
       "default": "/_actions",
-      "description": "Where the platform sends action calls: POST <actionsPath>/<action>. Not under /_marcapony/."
+      "description": "Where the platform sends action calls: POST <actionsPath>/<action>. Plain segments of letters, digits, - and _, without a trailing slash. Not under /_marcapony/."
     },
     "settings": {
       "type": "array",

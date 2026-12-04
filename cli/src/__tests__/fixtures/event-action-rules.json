@@ -754,6 +754,36 @@
       "ok": true
     },
     {
+      "case": "an actions path of several segments",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/api/v2/app-actions"
+      },
+      "ok": true
+    },
+    {
+      "case": "an actions path of 200 characters",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "ok": true
+    },
+    {
       "case": "an actions path without actions",
       "manifest": {
         "actionsPath": "/_actions"
@@ -1886,6 +1916,141 @@
           }
         ],
         "actionsPath": "actions"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with a trailing slash",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks/"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with a dot segment",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks/../_marcapony/actions"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with a dot in a segment",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks/v1.2"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with a query",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks?x=1"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with an encoded character",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks/%2e%2e"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path with a space",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/my actions"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path that is only a slash",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/"
+      },
+      "ok": false
+    },
+    {
+      "case": "the platform's prefix itself as the actions path",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/_marcapony"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path of 201 characters",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       },
       "ok": false
     },
