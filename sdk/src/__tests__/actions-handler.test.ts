@@ -355,10 +355,49 @@ describe('actionsHandler', () => {
     const customer = await sign(pair, identityClaims({ kind: 'customer' }))
     for (const identity of [forged, customer, 'not-a-token']) {
       const response = await handler(
-        await actionRequest(pair, { headers: { 'x-marcapony-identity': identity } }),
+        await actionRequest(pair, {
+          body: { ...BODY, caller: 'agent' },
+          headers: { 'x-marcapony-identity': identity },
+        }),
       )
       expect(await errorOf(response)).toEqual({ status: 401, code: 'invalid_identity' })
     }
+  })
+
+  it('refuses an identity on a call an automation made, and takes a person call without one', async () => {
+    let members: Array<ActionContext['member']> = []
+    const { pair, handler } = await setup({
+      add_points: (_input, ctx) => {
+        members = [...members, ctx.member]
+        return {}
+      },
+    })
+    const identity = await sign(pair, identityClaims())
+    const automation = await handler(
+      await actionRequest(pair, { headers: { 'x-marcapony-identity': identity } }),
+    )
+    expect(await errorOf(automation)).toEqual({ status: 401, code: 'invalid_identity' })
+    // An app that is not a team app has no member: the person call carries no identity.
+    const agent = await handler(await actionRequest(pair, { body: { ...BODY, caller: 'agent' } }))
+    expect(agent.status).toBe(200)
+    expect(members).toEqual([null])
+  })
+
+  it('refuses a body over 64 KB before it looks at the token', async () => {
+    let ran = 0
+    const { pair, handler } = await setup({
+      add_points: () => {
+        ran++
+      },
+    })
+    const large = JSON.stringify({ ...BODY, input: { note: 'x'.repeat(70_000) } })
+    const signed = await handler(
+      await actionRequest(pair, { sentBody: large, claims: { bh: await bodyHash(large) } }),
+    )
+    expect(await errorOf(signed)).toEqual({ status: 413, code: 'body_too_large' })
+    const unsigned = await handler(await actionRequest(pair, { sentBody: large, token: null }))
+    expect(await errorOf(unsigned)).toEqual({ status: 413, code: 'body_too_large' })
+    expect(ran).toBe(0)
   })
 
   it('sends the chain depth back with what the handler emits', async () => {
@@ -446,7 +485,7 @@ describe('actionsHandler', () => {
     })
 
     const platformError = await handler(await actionRequest(pair, { action: 'emit_undeclared' }))
-    expect(platformError.status).toBe(422)
+    expect(platformError.status).toBe(502)
     expect(await platformError.json()).toEqual({
       error: { code: 'validation_failed', message: 'Unknown event' },
     })

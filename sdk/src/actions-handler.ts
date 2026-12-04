@@ -102,6 +102,41 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
+/**
+ * The body's bytes, read no further than the limit: `'too_large'` once it is
+ * passed, null when the body cannot be read. The size is checked before the
+ * token, so a caller without one cannot make the app hold more than this.
+ */
+async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | 'too_large' | null> {
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return 'too_large'
+  if (!request.body) return new Uint8Array(0)
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        return 'too_large'
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return null
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return bytes
+}
+
 /** The server's own message, without the request line the SDK puts in front for logs. */
 function publicMessage(err: MarcaponyError): string {
   return err.message.replace(/^[A-Z]+ \S+ → \d+ \S+: /, '')
@@ -180,9 +215,17 @@ export function actionsHandler(
     return claims.clr as ActionCaller
   }
 
-  /** The member an identity header names; `false` when the header is there and is not a member's valid token. */
-  async function memberOf(request: Request): Promise<Identity | null | false> {
+  /**
+   * The member an identity header names; `false` when the header is there and
+   * is not a member's valid token, or when an automation's call carries one:
+   * only a call made for a person has an identity.
+   */
+  async function memberOf(
+    request: Request,
+    caller: ActionCaller,
+  ): Promise<Identity | null | false> {
     if (!request.headers.has(IDENTITY_HEADER)) return null
+    if (caller === 'automation') return false
     const identity = await mp.identity(request)
     return identity?.kind === 'member' ? identity : false
   }
@@ -194,13 +237,9 @@ export function actionsHandler(
     if (!ACTION_NAME.test(action)) return refuse(404, 'not_found', 'Not found')
     if (request.method !== 'POST') return refuse(405, 'method_not_allowed', 'Method not allowed')
 
-    let bytes: Uint8Array<ArrayBuffer>
-    try {
-      bytes = new Uint8Array(await request.arrayBuffer())
-    } catch {
-      return refuse(400, 'validation_failed', 'The body could not be read')
-    }
-    if (bytes.byteLength > MAX_BODY_BYTES) {
+    const bytes = await readBody(request)
+    if (bytes === null) return refuse(400, 'validation_failed', 'The body could not be read')
+    if (bytes === 'too_large') {
       return refuse(413, 'body_too_large', 'The body is larger than 64 KB')
     }
 
@@ -224,7 +263,7 @@ export function actionsHandler(
       return refuse(401, 'invalid_action_token', 'The caller does not match the action token')
     }
 
-    const member = await memberOf(request)
+    const member = await memberOf(request, caller)
     if (member === false) {
       return refuse(401, 'invalid_identity', 'The identity of this call could not be verified')
     }
@@ -253,9 +292,9 @@ export function actionsHandler(
       return answer({ output })
     } catch (err) {
       if (err instanceof ActionError) return refuse(err.status, err.code, err.message)
-      if (err instanceof MarcaponyError && err.status >= 400 && err.status < 600) {
-        return refuse(err.status, err.code, publicMessage(err))
-      }
+      // A platform call the handler made failed. Answered as 502 with the
+      // platform's code, so its 401 or 403 is never read as this call's own.
+      if (err instanceof MarcaponyError) return refuse(502, err.code, publicMessage(err))
       console.error(err)
       return refuse(500, 'action_failed', 'The action could not be completed')
     }

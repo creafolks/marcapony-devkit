@@ -30,7 +30,8 @@ Both additions need a platform release that is not live yet. Until it is,
   `runId`, `request` and `mp`, a client that sends the call's
   `x-marcapony-chain` depth back with every request. It answers
   `200 { output }`, or `{ error: { code, message } }` with the status;
-  `ActionError` refuses with your own code. Needs `appId` on the client.
+  `ActionError` refuses with your own code, and an uncaught platform error is
+  answered as 502 with the platform's code. Needs `appId` on the client.
   `ACTION_HEADER`, `CHAIN_HEADER`, `ActionCaller`, `ActionContext`,
   `ActionHandler`, `ActionOutput` and `ActionsHandlerOptions` are exported.
 - `PermissionDeniedError` for `server_only` (status 403).

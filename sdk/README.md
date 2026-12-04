@@ -782,7 +782,9 @@ app.all('/_actions/*', (c) => {
 - **Proof of origin.** Every call carries a short-lived signed token in
   `x-marcapony-action`. The handler answers only a call the platform signed
   for this app, this action and exactly this body; anything else gets a 401
-  and never reaches your code. It needs `appId` on the client.
+  and never reaches your code. A call an automation made never carries a
+  person's identity, and one that does is refused. It needs `appId` on the
+  client.
 - **Input.** The first argument is the `input` object. The platform has
   checked it against the action's declared `input` before the call.
 - **Context.** `ctx.caller` is `automation`, `agent` or `member`.
@@ -797,7 +799,9 @@ app.all('/_actions/*', (c) => {
   action cannot keep triggering each other without end.
 - **Answer.** Return the action's declared `output` values, or nothing. The
   handler answers `200 { output }`. Throw an `ActionError(code, message,
-  status?)` to refuse; any other error becomes a 500 without its message.
+  status?)` to refuse. A failed platform call the handler did not catch (a
+  `MarcaponyError` from `ctx.mp`) is answered as 502 with the platform's code
+  and message; any other error becomes a 500 without its message.
   Errors are `{ error: { code, message } }`.
 - **Limits.** A call must answer within 10 seconds, and the body and the
   answer are at most 64 KB each. Three failed runs in a row pause the
