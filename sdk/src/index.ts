@@ -17,6 +17,7 @@ export type {
   VariantTypesResource,
 } from './resources/catalog.js'
 export type { CustomersResource } from './resources/customers.js'
+export type { EventsResource } from './resources/events.js'
 export type { FormSubmissionsResource } from './resources/form-submissions.js'
 export type { MediaResource } from './resources/media.js'
 export type { OrdersResource } from './resources/orders.js'

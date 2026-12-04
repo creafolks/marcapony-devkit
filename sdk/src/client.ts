@@ -17,6 +17,7 @@ import {
   type VariantTypesResource,
 } from './resources/catalog.js'
 import { customersResource, type CustomersResource } from './resources/customers.js'
+import { eventsResource, type EventsResource } from './resources/events.js'
 import {
   formSubmissionsResource,
   type FormSubmissionsResource,
@@ -110,6 +111,12 @@ export interface MarcaponyClient {
    */
   personas: PersonasResource
   /**
+   * What the app says happened, for the owner's automations: the events it
+   * declares under `events` in marcapony.json. Not on `forRequest()`: an event
+   * comes from the app's server, never from a signed-in person.
+   */
+  events: EventsResource
+  /**
    * The app's shared collections, without a signed-in person: any `public`
    * collection, and writes to one whose `write` lists `"server"`. Use
    * `forRequest(request).records` for a `signed_in` collection. A public read
@@ -177,6 +184,7 @@ export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
     blogCategories: blogCategoriesResource(t),
     media: mediaResource(t),
     personas: personasResource(t),
+    events: eventsResource(t),
     records: recordsResource(t, 'shared'),
   }
 }

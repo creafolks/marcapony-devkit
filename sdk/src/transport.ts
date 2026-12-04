@@ -1,5 +1,6 @@
 import {
   errorFromResponse,
+  EVENT_QUOTA_CODE,
   isPermanentPersonaError,
   MarcaponyError,
   RateLimitError,
@@ -298,6 +299,8 @@ function classifyResponse(
   )
   if (response.status !== 429 && response.status < 500) return { kind: 'fail', error }
   if (isPermanentPersonaError(error)) return { kind: 'fail', error }
+  // A day's quota does not come back within a retry.
+  if (error.code === EVENT_QUOTA_CODE) return { kind: 'fail', error }
   // Honoring a Retry-After beyond the cap would stall the caller far past its
   // own timeout; hand the decision back instead.
   if (

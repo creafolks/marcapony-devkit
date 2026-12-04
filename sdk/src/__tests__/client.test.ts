@@ -561,3 +561,103 @@ describe('blog and media resources', () => {
     expect(header(1)).toBe('k2')
   })
 })
+
+describe('events', () => {
+  const BASE = 'https://x.test/ext/v1'
+
+  it('emits a declared event with its data and returns the stored id', async () => {
+    const { fetch, calls } = makeFetch([jsonResponse({ data: { id: 'evt_1' } }, 201)])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const emitted = await mp.events.emit('prize_won', { prize: '10% off', couponCode: 'X7K2' })
+    expect(emitted).toEqual({ id: 'evt_1' })
+    expect(calls[0]?.url).toBe(`${BASE}/events`)
+    expect(calls[0]?.init.method).toBe('POST')
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      event: 'prize_won',
+      data: { prize: '10% off', couponCode: 'X7K2' },
+    })
+    const headers = calls[0]?.init.headers as Record<string, string>
+    expect(headers.Authorization).toBe(`Bearer ${KEY}`)
+    expect(headers['x-marcapony-identity']).toBeUndefined()
+    expect(headers['x-marcapony-chain']).toBeUndefined()
+  })
+
+  it('sends an empty data object when the event carries nothing', async () => {
+    const { fetch, calls } = makeFetch([jsonResponse({ data: { id: 'evt_2' } }, 201)])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    await mp.events.emit('wheel_opened')
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ event: 'wheel_opened', data: {} })
+  })
+
+  it('hands an ignored test emit to the caller instead of throwing', async () => {
+    const { fetch } = makeFetch([jsonResponse({ data: { ignored: 'test' } }, 202)])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const emitted = await mp.events.emit('prize_won', { prize: 'x' })
+    expect(emitted).toEqual({ ignored: 'test' })
+    expect(emitted.id).toBeUndefined()
+  })
+
+  it('sends the idempotency key, so a retried emit counts once', async () => {
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ error: { code: 'server_error', message: 'x' } }, 503),
+      jsonResponse({ data: { id: 'evt_3' } }, 201),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const emitted = await mp.events.emit('prize_won', {}, { idempotencyKey: 'spin-42' })
+    expect(emitted).toEqual({ id: 'evt_3' })
+    expect(calls).toHaveLength(2)
+    for (const call of calls) {
+      expect((call.init.headers as Record<string, string>)['Idempotency-Key']).toBe('spin-42')
+    }
+  })
+
+  it('raises an undeclared event or field as a validation error', async () => {
+    const { fetch } = makeFetch([
+      jsonResponse(
+        {
+          error: {
+            code: 'validation_failed',
+            message: 'Unknown field',
+            fields: [{ field: 'data.colour', message: 'not declared' }],
+          },
+        },
+        422,
+      ),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const failure = await mp.events.emit('prize_won', { colour: 'red' }).catch((err) => err)
+    expect(failure).toBeInstanceOf(ValidationError)
+    expect((failure as ValidationError).fields).toEqual([
+      { field: 'data.colour', message: 'not declared' },
+    ])
+  })
+
+  it('is not on the client of a signed-in person, nor in the browser module', async () => {
+    const { fetch } = makeFetch([])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const scoped = mp.forRequest(
+      new Request('https://app.test/', { headers: { 'x-marcapony-identity': 'a.b.c' } }),
+    )
+    expect('events' in scoped).toBe(false)
+    const browser = await import('../browser')
+    expect('events' in browser).toBe(false)
+    expect('events' in browser.auth).toBe(false)
+  })
+})
+
+describe('events errors', () => {
+  const BASE = 'https://x.test/ext/v1'
+
+  it('raises a used-up daily quota at once, without a retry', async () => {
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ error: { code: 'event_quota', message: 'Daily event limit reached' } }, 429),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    const failure = await mp.events
+      .emit('prize_won', {}, { idempotencyKey: 'spin-43' })
+      .catch((err) => err)
+    expect(failure).toBeInstanceOf(RateLimitError)
+    expect((failure as RateLimitError).code).toBe('event_quota')
+    expect(calls).toHaveLength(1)
+  })
+})
