@@ -75,6 +75,11 @@ export interface DeployOptions {
   checkKeyExpiry?: boolean
   /** Injected in tests. */
   now?: () => Date
+  /**
+   * Wait for a new address to answer before printing it (the command line
+   * turns this on). Requests go through `fetchImpl` when given.
+   */
+  waitForAddress?: boolean
 }
 
 /** What a deploy did, for `--json`. */
@@ -106,6 +111,15 @@ function shortCommit(commit: string): string {
 
 const POLL_INTERVAL_MS = 2000
 const POLL_ATTEMPTS = 60
+
+/** A new address can take a minute to answer: DNS and the route have to take effect. */
+const ADDRESS_WAIT_INTERVAL_MS = 2000
+const ADDRESS_WAIT_ATTEMPTS = 30
+const ADDRESS_WAIT_BUDGET_MS = 60_000
+const ADDRESS_PROBE_TIMEOUT_MS = 5000
+
+export const TEST_MODE_NOTICE =
+  'Test mode is on: requests are marked as tests. Turn it off on the app page in the panel when you go live.'
 
 function defaultRunBuild(command: string, cwd: string): void {
   execSync(command, { cwd, stdio: 'inherit' })
@@ -305,10 +319,20 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   if (deployment.hostname) {
     const host = deployment.hostname.replace(/:\d+$/, '')
     const local = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1'
-    log(`Live: ${local ? 'http' : 'https'}://${deployment.hostname}`)
+    const url = `${local ? 'http' : 'https'}://${deployment.hostname}`
+    const answering =
+      local ||
+      !options.waitForAddress ||
+      (await waitForAddress(url, options.fetchImpl ?? globalThis.fetch, sleep))
+    log(
+      answering
+        ? `Live: ${url}`
+        : `Deployed. The address ${url} may take a few minutes to start answering.`,
+    )
   } else {
     log(`Live (deployment ${deployment.id})`)
   }
+  if (deployment.testMode === true) log(TEST_MODE_NOTICE)
   if (options.checkKeyExpiry) {
     await warnIfKeyExpiring(apiRoot, apiKey, fetchImpl, log, options.now?.() ?? new Date())
   }
@@ -318,6 +342,46 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     base: base ?? null,
     forced: force,
     notices,
+  }
+}
+
+/**
+ * Polls the address until it answers, for about a minute. Any HTTP answer
+ * counts except the platform's own "no site at this address" page and
+ * Cloudflare's error for a hostname not routed yet; a DNS or connection
+ * failure does not count either. False when it never answered.
+ */
+export async function waitForAddress(
+  url: string,
+  fetchImpl: typeof fetch,
+  sleep: (ms: number) => Promise<void>,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  const deadline = now() + ADDRESS_WAIT_BUDGET_MS
+  for (let i = 0; i < ADDRESS_WAIT_ATTEMPTS; i++) {
+    if (i > 0) {
+      if (now() >= deadline) return false
+      await sleep(ADDRESS_WAIT_INTERVAL_MS)
+    }
+    if (await addressAnswers(url, fetchImpl)) return true
+  }
+  return false
+}
+
+async function addressAnswers(url: string, fetchImpl: typeof fetch): Promise<boolean> {
+  try {
+    const response = await fetchImpl(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(ADDRESS_PROBE_TIMEOUT_MS),
+    })
+    await response.body?.cancel().catch(() => undefined)
+    // The platform answers an address it does not know yet with its own 404
+    // page, marked with this header, until the new mapping has propagated.
+    if (response.headers.get('x-marcapony-site')) return false
+    // Cloudflare's answer for a hostname whose DNS or route is not in place.
+    return response.status !== 530
+  } catch {
+    return false
   }
 }
 

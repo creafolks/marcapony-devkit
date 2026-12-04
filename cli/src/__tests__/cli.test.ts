@@ -7,7 +7,7 @@ import { cliEnvOfApiRoot, parseEnvLines, resolveApiRoot, upsertEnvLines } from '
 import { collectAssets, contentTypeFor, isIgnoredAsset, parseAssetsIgnore } from '../assets'
 import { runLink } from '../link'
 import { readSavedCliEnv, saveCliEnv, saveLoginCliEnv } from '../cli-env'
-import { runDeploy } from '../deploy'
+import { runDeploy, TEST_MODE_NOTICE } from '../deploy'
 import {
   collectSourceFiles,
   MAX_SOURCE_BYTES,
@@ -380,10 +380,10 @@ describe('runLink', () => {
     expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false)
   })
 
-  it('prompts for the code when none is passed and keeps an existing config', async () => {
+  it('prompts for the code and keeps the rest of an existing config', async () => {
     writeFileSync(
       join(dir, 'marcapony.json'),
-      JSON.stringify({ app: 'keep-me', build: 'npm run build', worker: 'out/worker.js' }),
+      JSON.stringify({ app: 'transfer-app', build: 'npm run build', worker: 'out/worker.js' }),
     )
     const { fetch: fetchImpl } = makeFetch([
       jsonResponse({
@@ -393,6 +393,7 @@ describe('runLink', () => {
         baseUrl: 'http://localhost:4000/ext/v1',
       }),
     ])
+    const lines: string[] = []
 
     await runLink({
       cwd: dir,
@@ -400,12 +401,46 @@ describe('runLink', () => {
       env: {},
       fetchImpl,
       prompt: async () => 'mpl_prompted',
-      log: () => {},
+      log: (m) => lines.push(m),
     })
 
     const config = JSON.parse(readFileSync(join(dir, 'marcapony.json'), 'utf8'))
-    expect(config.app).toBe('keep-me')
+    expect(config.app).toBe('transfer-app')
+    expect(config.build).toBe('npm run build')
     expect(config.worker).toBe('out/worker.js')
+    expect(lines.some((line) => line.includes('updated from'))).toBe(false)
+  })
+
+  it('names the linked app, not the one a copied manifest still names', async () => {
+    writeFileSync(
+      join(dir, 'marcapony.json'),
+      JSON.stringify({ app: 'other-app', build: 'npm run build', worker: 'out/worker.js' }),
+    )
+    const { fetch: fetchImpl } = makeFetch([
+      jsonResponse({
+        appSlug: 'meet',
+        environmentName: 'production',
+        key: 'mpk_secret',
+        baseUrl: 'http://localhost:4000/ext/v1',
+      }),
+    ])
+    const lines: string[] = []
+
+    await runLink({
+      cwd: dir,
+      code: 'mpl_code',
+      cliEnv: 'local',
+      env: {},
+      fetchImpl,
+      log: (m) => lines.push(m),
+    })
+
+    const config = JSON.parse(readFileSync(join(dir, 'marcapony.json'), 'utf8'))
+    expect(config.app).toBe('meet')
+    expect(config.worker).toBe('out/worker.js')
+    expect(lines).toContain('Linked to meet (production).')
+    expect(lines).toContain('  marcapony.json "app" updated from "other-app" to "meet"')
+    expect(lines.join('\n')).not.toContain('Linked to other-app')
   })
 
   it('surfaces the generic exchange failure', async () => {
@@ -580,6 +615,151 @@ describe('runDeploy', () => {
         log: () => {},
       }),
     ).rejects.toThrow('script-upload: bad module')
+  })
+
+  function liveAt(hostname: string, extra: Record<string, unknown> = {}): Response {
+    return jsonResponse(
+      { data: { id: 'dep-1', status: 'live', hostname, error: null, ...extra } },
+      201,
+    )
+  }
+
+  it('prints Live only once the new address answers', async () => {
+    scaffold()
+    const probes: Response[] = [
+      new Response('not found', { status: 404, headers: { 'x-marcapony-site': 'unknown-host' } }),
+      new Response('error', { status: 530 }),
+      new Response('<html></html>', { status: 200 }),
+    ]
+    let probed = 0
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')], {
+      'meet.example.com/': () => {
+        probed++
+        const next = probes.shift()
+        if (!next) throw new Error('no more probes')
+        return next
+      },
+    })
+    const slept: number[] = []
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async (ms) => {
+        slept.push(ms)
+      },
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(probed).toBe(3)
+    expect(slept.length).toBeGreaterThanOrEqual(2)
+    expect(lines).toContain('Live: https://meet.example.com')
+    expect(lines.some((line) => line.startsWith('Deployed.'))).toBe(false)
+    expect(lines).not.toContain(TEST_MODE_NOTICE)
+  })
+
+  it('says the address may take a while when it never answers, and succeeds', async () => {
+    scaffold()
+    let probed = 0
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')], {
+      'meet.example.com/': () => {
+        probed++
+        throw new TypeError('getaddrinfo ENOTFOUND meet.example.com')
+      },
+    })
+    const lines: string[] = []
+
+    const result = await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(result.status).toBe('live')
+    expect(probed).toBeGreaterThan(1)
+    expect(lines).toContain(
+      'Deployed. The address https://meet.example.com may take a few minutes to start answering.',
+    )
+    expect(lines.some((line) => line.startsWith('Live:'))).toBe(false)
+  })
+
+  it('never waits for a local address', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('localhost:8787')])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {
+        throw new Error('should not wait')
+      },
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(lines).toContain('Live: http://localhost:8787')
+  })
+
+  it('says test mode is on after the address', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com', { testMode: true })], {
+      'meet.example.com/': () => new Response('ok', { status: 200 }),
+    })
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    const live = lines.indexOf('Live: https://meet.example.com')
+    expect(live).toBeGreaterThanOrEqual(0)
+    expect(lines[live + 1]).toBe(
+      'Test mode is on: requests are marked as tests. Turn it off on the app page in the panel when you go live.',
+    )
+  })
+
+  it('says nothing about test mode when it is off', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com', { testMode: false })])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('Live: https://meet.example.com')
+    expect(lines).not.toContain(TEST_MODE_NOTICE)
   })
 
   it('refuses to deploy without a linked project', async () => {

@@ -94,8 +94,10 @@ export async function runLink(options: LinkOptions): Promise<void> {
   // Start from the existing file so fields link does not own (placement,
   // permissions) survive a re-link; dropping them would make the next deploy
   // forget the app's portal placement and permission list. A new project gets
-  // a version 2 manifest.
-  const app = existing?.app ?? result.appSlug ?? 'app'
+  // a version 2 manifest. The app's name comes from the platform: a manifest
+  // copied from another project still names that project's app.
+  const app = result.appSlug ?? existing?.app ?? 'app'
+  const renamedFrom = existing?.app && existing.app !== app ? existing.app : null
   const config: MarcaponyConfig = existing
     ? { ...existing, app, build: existing.build ?? 'bun run build' }
     : {
@@ -112,6 +114,9 @@ export async function runLink(options: LinkOptions): Promise<void> {
   writeConfig(options.cwd, config)
 
   log(`Linked to ${config.app} (${result.environmentName}).`)
+  if (renamedFrom) {
+    log(`  marcapony.json "app" updated from "${renamedFrom}" to "${config.app}"`)
+  }
   log(`  ${envFile.padEnd(14)} MARCAPONY_API_KEY, MARCAPONY_API_URL written`)
   if (result.expiresAt)
     log(`  Key expires    ${result.expiresAt.slice(0, 10)}; link again to renew it`)
@@ -308,6 +313,9 @@ async function runLoginLink(options: LoginLinkContext): Promise<void> {
   log(
     `Linked to ${app.slug} (${environment.name}) with your login to ${login.record.accountName ?? login.record.accountSlug ?? 'this business'}.`,
   )
+  if (existing?.app && existing.app !== app.slug) {
+    log(`  marcapony.json "app" updated from "${existing.app}" to "${app.slug}"`)
+  }
   log('  .marcapony/project.json  app and environment ids (commit it, it holds no secret)')
   log(`  ${envFile.padEnd(14)} a data-only key for local runs; it cannot deploy`)
   if (newlyIgnored) log(`  .gitignore     ${envFile} added; never commit it`)
