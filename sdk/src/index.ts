@@ -38,6 +38,17 @@ export {
   type PersonasHandlerOptions,
   type TurnstileOptions,
 } from './personas-handler.js'
+export {
+  actionsHandler,
+  ActionError,
+  ACTION_HEADER,
+  CHAIN_HEADER,
+  type ActionCaller,
+  type ActionContext,
+  type ActionHandler,
+  type ActionOutput,
+  type ActionsHandlerOptions,
+} from './actions-handler.js'
 export { personaMarkdownToText, renderPersonaMarkdown } from './markdown.js'
 export type {
   AvailabilityBlocksResource,

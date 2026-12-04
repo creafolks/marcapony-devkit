@@ -10,7 +10,8 @@ const JWKS_PATH = '/.well-known/marcapony-identity-keys.json'
 const JWKS_TTL_MS = 5 * 60_000
 const JWKS_MISS_REFETCH_MS = 60_000
 const JWKS_FAILURE_BACKOFF_MS = 5_000
-const CLOCK_SKEW_SECONDS = 5
+/** How far the app's clock may be from the platform's when a token's times are checked. */
+export const CLOCK_SKEW_SECONDS = 5
 
 export interface Identity {
   /** The portal user id. */
@@ -41,13 +42,30 @@ interface KeyCache {
   fetchedAt: number
 }
 
-export interface IdentityVerifierOptions {
-  /** The app id (`MARCAPONY_APP_ID`); the token audience must be `app:<appId>`. */
-  appId: string
+export interface IdentityKeysOptions {
   /** The `/ext/v1` base URL; the JWKS lives on its origin. */
   baseUrl: string
   fetch: typeof globalThis.fetch
   now?: () => number
+}
+
+export interface IdentityVerifierOptions extends IdentityKeysOptions {
+  /** The app id (`MARCAPONY_APP_ID`); the token audience must be `app:<appId>`. */
+  appId: string
+  /** The key set to verify with; one of its own when omitted. */
+  keys?: IdentityKeys
+}
+
+/**
+ * The platform's signing keys, fetched and cached. Every token the platform
+ * signs for an app is checked against this one set; what a token is for is
+ * decided by its audience, which each verifier checks itself.
+ */
+export interface IdentityKeys {
+  /** The claims of a token one of the keys signed, or null. Checks the signature only. */
+  signedClaims: (token: string | null | undefined) => Promise<Record<string, unknown> | null>
+  /** The clock the cache runs on, in milliseconds. */
+  now: () => number
 }
 
 function fromBase64Url(value: string): Uint8Array<ArrayBuffer> | null {
@@ -63,7 +81,7 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-export function createIdentityVerifier(options: IdentityVerifierOptions) {
+export function createIdentityKeys(options: IdentityKeysOptions): IdentityKeys {
   const origin = new URL(options.baseUrl).origin
   const now = options.now ?? (() => Date.now())
   let cache: KeyCache | null = null
@@ -119,7 +137,9 @@ export function createIdentityVerifier(options: IdentityVerifierOptions) {
     return null
   }
 
-  return async function verify(token: string | null | undefined): Promise<Identity | null> {
+  async function signedClaims(
+    token: string | null | undefined,
+  ): Promise<Record<string, unknown> | null> {
     if (!token) return null
     const parts = token.split('.')
     if (parts.length !== 3) return null
@@ -143,9 +163,26 @@ export function createIdentityVerifier(options: IdentityVerifierOptions) {
         new TextEncoder().encode(`${headerPart}.${payloadPart}`),
       )
       if (!valid) return null
+      const claims = JSON.parse(new TextDecoder().decode(payloadBytes)) as unknown
+      return claims && typeof claims === 'object' && !Array.isArray(claims)
+        ? (claims as Record<string, unknown>)
+        : null
+    } catch {
+      return null
+    }
+  }
 
-      const claims = JSON.parse(new TextDecoder().decode(payloadBytes)) as Record<string, unknown>
-      const seconds = Math.floor(now() / 1000)
+  return { signedClaims, now }
+}
+
+export function createIdentityVerifier(options: IdentityVerifierOptions) {
+  const keys = options.keys ?? createIdentityKeys(options)
+
+  return async function verify(token: string | null | undefined): Promise<Identity | null> {
+    const claims = await keys.signedClaims(token)
+    if (!claims) return null
+    try {
+      const seconds = Math.floor(keys.now() / 1000)
       if (claims.aud !== `app:${options.appId}`) return null
       if (typeof claims.exp !== 'number' || claims.exp + CLOCK_SKEW_SECONDS <= seconds) return null
       if (typeof claims.iat === 'number' && claims.iat > seconds + CLOCK_SKEW_SECONDS) return null

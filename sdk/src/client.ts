@@ -1,6 +1,12 @@
 import { UnauthorizedError } from './errors.js'
-import { createIdentityVerifier, IDENTITY_HEADER, type Identity } from './identity.js'
-import { resolveOptions, type MarcaponyClientOptions } from './options.js'
+import {
+  createIdentityKeys,
+  createIdentityVerifier,
+  IDENTITY_HEADER,
+  type Identity,
+  type IdentityKeys,
+} from './identity.js'
+import { resolveOptions, type MarcaponyClientOptions, type ResolvedOptions } from './options.js'
 import { Transport } from './transport.js'
 import type { RecordData } from './types/index.js'
 import { blogAuthorsResource, type BlogAuthorsResource } from './resources/blog-authors.js'
@@ -128,16 +134,48 @@ export interface MarcaponyClient {
 /** Creates a client for the external API. Use it from server code only. */
 export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
   const resolved = resolveOptions(options)
-  const t = new Transport(resolved)
+  return buildClient({
+    options: resolved,
+    keys: createIdentityKeys({ baseUrl: resolved.baseUrl, fetch: resolved.fetch }),
+    transport: new Transport(resolved),
+  })
+}
+
+/** What a client is made of, for the SDK's own handlers. Not part of the public surface. */
+export interface ClientParts {
+  options: ResolvedOptions
+  /** The platform's signing keys, one cache for every token the client checks. */
+  keys: IdentityKeys
+  transport: Transport
+}
+
+const partsByClient = new WeakMap<MarcaponyClient, ClientParts>()
+
+/** The parts of a client made by `createClient`; null for any other object. */
+export function clientParts(mp: MarcaponyClient): ClientParts | null {
+  return partsByClient.get(mp) ?? null
+}
+
+/** The same client with extra headers on every request it sends. */
+export function clientWithHeaders(
+  parts: ClientParts,
+  headers: Record<string, string>,
+): MarcaponyClient {
+  return buildClient({ ...parts, transport: parts.transport.withHeaders(headers) })
+}
+
+function buildClient(parts: ClientParts): MarcaponyClient {
+  const { options: resolved, keys, transport: t } = parts
   const verify = resolved.appId
     ? createIdentityVerifier({
         appId: resolved.appId,
         baseUrl: resolved.baseUrl,
         fetch: resolved.fetch,
+        keys,
       })
     : null
 
-  return {
+  const client: MarcaponyClient = {
     identity: async (request) => {
       if (!verify) {
         throw new Error(
@@ -187,6 +225,8 @@ export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
     events: eventsResource(t),
     records: recordsResource(t, 'shared'),
   }
+  partsByClient.set(client, parts)
+  return client
 }
 
 /**
