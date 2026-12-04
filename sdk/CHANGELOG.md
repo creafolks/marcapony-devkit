@@ -4,6 +4,23 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.18.0] - 2026-12-04
+
+### Added
+
+- `reservationInvites.get(token, { from?, to? })` and
+  `reservationInvites.book(token, { date, time }, { idempotencyKey? })`: the
+  page a customer opens from a booking invite link. The business sets the
+  customer, the topic and the length; the page shows them and the open times,
+  and the customer picks only the time. The token travels in the
+  `x-marcapony-invite-token` header (exported as `INVITE_TOKEN_HEADER`),
+  never in the URL; a token that is not shaped like one is answered with
+  `NotFoundError` without a request. Needs the new `reservation-invites:use` scope.
+  `ReservationInvite`, `ReservationInviteBooking`, `ReservationInviteQuery`,
+  `BookReservationInviteInput` and `BookedReservationInvite` are exported.
+- `InviteExpiredError` for `invite_expired` (status 410). `slot_taken` and
+  `change_window_closed` are raised as `ConflictError`.
+
 ## [0.17.0] - 2026-12-03
 
 ### Added

@@ -130,3 +130,55 @@ export interface ReservationStatusChange {
   /** Present when the change released a paid deposit: refunded, or waiting for a manual refund. */
   depositRefund?: 'refunded' | 'needs_refund'
 }
+
+/** Query for `reservationInvites.get()`. Both dates `YYYY-MM-DD`; the answer covers at most 31 days. */
+export interface ReservationInviteQuery {
+  from?: string
+  to?: string
+}
+
+/** The time picked through an invite, and whether it can still be moved with the same link. */
+export interface ReservationInviteBooking {
+  /** YYYY-MM-DD */
+  date: string
+  /** HH:mm */
+  time: string
+  canChange: boolean
+}
+
+/**
+ * What the holder of an invite link may see: the meeting the business set up
+ * and the times that are open for it. Nothing else about the customer, the
+ * business's calendar or other bookings is returned.
+ */
+export interface ReservationInvite {
+  /** `cancelled`: a time was picked, and that booking no longer stands. */
+  status: 'pending' | 'booked' | 'cancelled'
+  /** The customer's first name, for a greeting. */
+  greetingName: string
+  businessName: string
+  topic: string
+  /** Minutes. */
+  durationMinutes: number
+  /** The language the business chose for the page, or null for the site default. */
+  locale: string | null
+  /** The dates a time may be picked from, both included. */
+  window: { from: string; to: string }
+  booking: ReservationInviteBooking | null
+  /**
+   * The open and taken times for the asked dates, cut to `window`. Null when
+   * no time can be picked: the booking can no longer be moved, or the window
+   * is over.
+   */
+  availability: Availability | null
+}
+
+export interface BookReservationInviteInput {
+  /** YYYY-MM-DD */
+  date: string
+  /** HH:mm, one of the times `availability` offers. */
+  time: string
+}
+
+/** The invite after a pick. `simulated: true` in test mode: nothing was booked. */
+export type BookedReservationInvite = ReservationInvite & { simulated?: true }

@@ -37,9 +37,11 @@ import { postsResource, type PostsResource } from './resources/posts.js'
 import {
   availabilityBlocksResource,
   availabilityResource,
+  reservationInvitesResource,
   reservationsResource,
   type AvailabilityBlocksResource,
   type AvailabilityResource,
+  type ReservationInvitesResource,
   type ReservationsResource,
 } from './resources/reservations.js'
 import {
@@ -92,6 +94,8 @@ export interface MarcaponyClient {
   availabilityBlocks: AvailabilityBlocksResource
   /** Open and taken booking times (scope `availability:read`); no booking details. */
   availability: AvailabilityResource
+  /** Opens one booking invite by its link token (scope `reservation-invites:use`). */
+  reservationInvites: ReservationInvitesResource
   orders: OrdersResource
   paymentLinks: PaymentLinksResource
   discounts: DiscountsResource
@@ -163,6 +167,7 @@ export function createClient(options: MarcaponyClientOptions): MarcaponyClient {
     reservations: reservationsResource(t),
     availabilityBlocks: availabilityBlocksResource(t),
     availability: availabilityResource(t),
+    reservationInvites: reservationInvitesResource(t),
     orders: ordersResource(t),
     paymentLinks: paymentLinksResource(t),
     discounts: discountsResource(t),
