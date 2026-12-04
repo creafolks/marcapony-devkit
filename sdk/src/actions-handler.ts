@@ -200,7 +200,7 @@ export function actionsHandler(
     request: Request,
     action: string,
     body: Uint8Array<ArrayBuffer>,
-  ): Promise<ActionCaller | null> {
+  ): Promise<{ caller: ActionCaller; sub: string | null } | null> {
     const claims = await keys.signedClaims(request.headers.get(ACTION_HEADER))
     if (!claims) return null
     const seconds = Math.floor(keys.now() / 1000)
@@ -212,22 +212,29 @@ export function actionsHandler(
     if (typeof claims.bh !== 'string') return null
     const hash = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', body)))
     if (!safeEqual(claims.bh, hash)) return null
-    return claims.clr as ActionCaller
+    // The member the call was made for, when it was made for one.
+    const sub = claims.sub
+    if (sub !== undefined && (typeof sub !== 'string' || sub === '')) return null
+    return { caller: claims.clr as ActionCaller, sub: typeof sub === 'string' ? sub : null }
   }
 
   /**
-   * The member an identity header names; `false` when the header is there and
-   * is not a member's valid token, or when an automation's call carries one:
-   * only a call made for a person has an identity.
+   * The member the call was made for, or null when it was made for no one.
+   * The action token names that member in `sub`, so the identity beside it
+   * cannot be swapped for another person's. `false` when the two do not go
+   * together: an identity the token does not name, a token that names a member
+   * without an identity beside it, an identity that is not a member's valid
+   * token, or any identity on an automation's call.
    */
   async function memberOf(
     request: Request,
     caller: ActionCaller,
+    sub: string | null,
   ): Promise<Identity | null | false> {
-    if (!request.headers.has(IDENTITY_HEADER)) return null
-    if (caller === 'automation') return false
+    if (!request.headers.has(IDENTITY_HEADER)) return sub === null ? null : false
+    if (caller === 'automation' || sub === null) return false
     const identity = await mp.identity(request)
-    return identity?.kind === 'member' ? identity : false
+    return identity?.kind === 'member' && identity.sub === sub ? identity : false
   }
 
   return async (request) => {
@@ -243,10 +250,11 @@ export function actionsHandler(
       return refuse(413, 'body_too_large', 'The body is larger than 64 KB')
     }
 
-    const caller = await verified(request, action, bytes)
-    if (!caller) {
+    const proof = await verified(request, action, bytes)
+    if (!proof) {
       return refuse(401, 'invalid_action_token', 'This call does not carry a valid action token')
     }
+    const { caller } = proof
     const handler = handlers.get(action)
     if (!handler) return refuse(404, 'unknown_action', `This app has no action "${action}"`)
 
@@ -263,7 +271,7 @@ export function actionsHandler(
       return refuse(401, 'invalid_action_token', 'The caller does not match the action token')
     }
 
-    const member = await memberOf(request, caller)
+    const member = await memberOf(request, caller, proof.sub)
     if (member === false) {
       return refuse(401, 'invalid_identity', 'The identity of this call could not be verified')
     }

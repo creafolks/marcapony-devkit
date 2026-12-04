@@ -24,7 +24,9 @@ Both additions need a platform release that is not live yet. Until it is,
   the actions an app declares under `actions` in `marcapony.json`. The
   platform calls `POST <actionsPath>/<action>`; the handler answers only a
   call whose `x-marcapony-action` token the platform signed for this app, this
-  action and exactly this body, and that has not run out. A handler gets the
+  action and exactly this body, and that has not run out. A call made for a
+  team member is answered only when the token names the member of the
+  identity beside it. A handler gets the
   input and a context with `caller` (`automation`, `agent` or `member`),
   `member` (the verified team member when a person called), `automationId`,
   `runId`, `request` and `mp`, a client that sends the call's

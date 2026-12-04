@@ -308,10 +308,12 @@ describe('actionsHandler', () => {
 
   it('never takes an action token as an identity token', async () => {
     const { pair, mp, handler } = await setup({ add_points: () => ({}) })
+    const body = { ...BODY, caller: 'agent' }
     const action = await sign(
       pair,
       actionClaims({
-        bh: await bodyHash(JSON.stringify(BODY)),
+        clr: 'agent',
+        bh: await bodyHash(JSON.stringify(body)),
         sub: 'u1',
         kind: 'member',
         email: 'ada@team.co',
@@ -320,11 +322,22 @@ describe('actionsHandler', () => {
     const asIdentity = new Request(`${ORIGIN}/`, { headers: { 'x-marcapony-identity': action } })
     expect(await mp.identity(asIdentity)).toBeNull()
     // The same token is a valid action token, so the audience alone kept it out.
-    const response = await handler(await actionRequest(pair, { token: action }))
+    const identity = await sign(pair, identityClaims())
+    const response = await handler(
+      await actionRequest(pair, {
+        body,
+        token: action,
+        headers: { 'x-marcapony-identity': identity },
+      }),
+    )
     expect(response.status).toBe(200)
     // In the identity header of a call it is refused too.
     const call = await handler(
-      await actionRequest(pair, { headers: { 'x-marcapony-identity': action } }),
+      await actionRequest(pair, {
+        body,
+        token: action,
+        headers: { 'x-marcapony-identity': action },
+      }),
     )
     expect(await errorOf(call)).toEqual({ status: 401, code: 'invalid_identity' })
   })
@@ -341,6 +354,7 @@ describe('actionsHandler', () => {
     const response = await handler(
       await actionRequest(pair, {
         body: { ...BODY, caller: 'agent', context: {} },
+        claims: { sub: 'u1' },
         headers: { 'x-marcapony-identity': identity },
       }),
     )
@@ -357,10 +371,64 @@ describe('actionsHandler', () => {
       const response = await handler(
         await actionRequest(pair, {
           body: { ...BODY, caller: 'agent' },
+          claims: { sub: 'u1' },
           headers: { 'x-marcapony-identity': identity },
         }),
       )
       expect(await errorOf(response)).toEqual({ status: 401, code: 'invalid_identity' })
+    }
+  })
+
+  it('answers a call for a member only when the action token names that member', async () => {
+    const seen: Array<string | null> = []
+    const { pair, handler } = await setup({
+      add_points: (_input, ctx) => {
+        seen.push(ctx.member?.sub ?? null)
+        return {}
+      },
+    })
+    const body = { ...BODY, caller: 'member' }
+    const identity = await sign(pair, identityClaims())
+    const refused = { status: 401, code: 'invalid_identity' }
+
+    const matching = await handler(
+      await actionRequest(pair, {
+        body,
+        claims: { sub: 'u1' },
+        headers: { 'x-marcapony-identity': identity },
+      }),
+    )
+    expect(matching.status).toBe(200)
+
+    // Another member's valid identity beside a token that names u1.
+    const other = await sign(pair, identityClaims({ sub: 'u2', email: 'bob@team.co' }))
+    const differing = await handler(
+      await actionRequest(pair, {
+        body,
+        claims: { sub: 'u1' },
+        headers: { 'x-marcapony-identity': other },
+      }),
+    )
+    expect(await errorOf(differing)).toEqual(refused)
+
+    // The token names a member, and the identity was taken off the call.
+    const stripped = await handler(await actionRequest(pair, { body, claims: { sub: 'u1' } }))
+    expect(await errorOf(stripped)).toEqual(refused)
+
+    // An identity put beside a token that names no one.
+    const added = await handler(
+      await actionRequest(pair, { body, headers: { 'x-marcapony-identity': identity } }),
+    )
+    expect(await errorOf(added)).toEqual(refused)
+
+    expect(seen).toEqual(['u1'])
+  })
+
+  it('refuses a token whose member is not a user id', async () => {
+    const { pair, handler } = await setup({ add_points: () => ({}) })
+    for (const sub of ['', 7, null]) {
+      const response = await handler(await actionRequest(pair, { claims: { sub } }))
+      expect(await errorOf(response)).toEqual({ status: 401, code: 'invalid_action_token' })
     }
   })
 
@@ -432,6 +500,7 @@ describe('actionsHandler', () => {
     const response = await handler(
       await actionRequest(pair, {
         body: { ...BODY, caller: 'member' },
+        claims: { sub: 'u1' },
         headers: { 'x-marcapony-chain': '2', 'x-marcapony-identity': identity },
       }),
     )

@@ -782,9 +782,11 @@ app.all('/_actions/*', (c) => {
 - **Proof of origin.** Every call carries a short-lived signed token in
   `x-marcapony-action`. The handler answers only a call the platform signed
   for this app, this action and exactly this body; anything else gets a 401
-  and never reaches your code. A call an automation made never carries a
-  person's identity, and one that does is refused. It needs `appId` on the
-  client.
+  and never reaches your code. A call made for a team member also carries
+  that member's identity, and the token names the member, so the identity
+  cannot be swapped for another person's: an identity the token does not
+  name, or a token that names a member without an identity, is refused. A
+  call an automation made never carries one. It needs `appId` on the client.
 - **Input.** The first argument is the `input` object. The platform has
   checked it against the action's declared `input` before the call.
 - **Context.** `ctx.caller` is `automation`, `agent` or `member`.
