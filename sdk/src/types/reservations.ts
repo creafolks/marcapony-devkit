@@ -87,7 +87,10 @@ export interface Availability {
    * The business's weekly opening hours, from the same schedule as `days`
    * (the given resource's when `bookableResourceId` is set). Use it to show
    * "open Mon–Fri 10:00–18:00, Sat 10:00–14:00" instead of hard-coding hours.
-   * Absent from a platform that does not send it yet.
+   * On a booking invite's `availability` they are the hours of the calendar
+   * the invite books into (the invited person's own when it names one), even
+   * though `bookableResourceId` is null there. Absent from a platform that
+   * does not send it yet.
    */
   weeklyHours?: WeeklyHours
   days: AvailabilityDay[]

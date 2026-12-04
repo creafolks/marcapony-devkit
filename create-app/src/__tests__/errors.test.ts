@@ -12,7 +12,7 @@ describe('template missing-scope answer', () => {
     expect(response?.status).toBe(403)
     expect(await response?.json()).toEqual({
       error:
-        "This app is missing a permission (availability:read). The owner can turn it on in the panel under the app's Permissions.",
+        'This app is missing a permission (availability:read). The owner can turn it on in the panel under the app\'s "What it can do" section.',
       code: 'insufficient_scope',
       scope: 'availability:read',
     })
@@ -23,7 +23,7 @@ describe('template missing-scope answer', () => {
     const body = (await response?.json()) as { error: string }
     expect(body.error).toBe(missingScopeMessage(null))
     expect(missingScopeMessage(null)).toBe(
-      "This app is missing a permission. The owner can turn it on in the panel under the app's Permissions.",
+      'This app is missing a permission. The owner can turn it on in the panel under the app\'s "What it can do" section.',
     )
   })
 

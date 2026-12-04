@@ -6,7 +6,7 @@
  */
 export function missingScopeMessage(scope: string | null): string {
   const named = scope ? ` (${scope})` : ''
-  return `This app is missing a permission${named}. The owner can turn it on in the panel under the app's Permissions.`
+  return `This app is missing a permission${named}. The owner can turn it on in the panel under the app's "What it can do" section.`
 }
 
 /**
