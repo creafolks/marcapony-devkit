@@ -23,7 +23,25 @@ export class MarcaponyError extends Error {
 }
 
 export class UnauthorizedError extends MarcaponyError {}
-export class InsufficientScopeError extends MarcaponyError {}
+/**
+ * The app key lacks a scope the call needs (`insufficient_scope`, status 403).
+ * `scope` names it, for example `"availability:read"`, so the app can tell
+ * the owner which permission to turn on; null when the platform did not say.
+ */
+export class InsufficientScopeError extends MarcaponyError {
+  readonly scope: string | null
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields: ApiFieldError[] = [],
+    scope: string | null = null,
+  ) {
+    super(status, code, message, fields)
+    this.scope = scope
+  }
+}
 export class PermissionDeniedError extends MarcaponyError {}
 export class NotFoundError extends MarcaponyError {}
 export class ValidationError extends MarcaponyError {}
@@ -150,6 +168,16 @@ const CODE_BY_STATUS: Record<number, string> = {
   429: 'rate_limited',
 }
 
+/** The `/ext/v1` error envelope. */
+interface ErrorBody {
+  error?: {
+    code?: string
+    message?: string
+    fields?: ApiFieldError[]
+    details?: Record<string, unknown>
+  }
+}
+
 /**
  * The message alone must be enough to debug from a log line — integrators
  * routinely log only `error.message`, so it carries the request line, status,
@@ -157,7 +185,7 @@ const CODE_BY_STATUS: Record<number, string> = {
  */
 export function errorFromResponse(
   status: number,
-  body: { error?: { code?: string; message?: string; fields?: ApiFieldError[] } } | null,
+  body: ErrorBody | null,
   retryAfterHeader: string | null,
   request?: { method: string; path: string },
 ): MarcaponyError {
@@ -178,8 +206,31 @@ export function errorFromResponse(
     return new RateLimitError(status, code, message, fields, retryAfter)
   }
 
+  if (code === 'insufficient_scope') {
+    return new InsufficientScopeError(
+      status,
+      code,
+      message,
+      fields,
+      missingScopeOf(body?.error?.details, serverMessage),
+    )
+  }
+
   const ErrorClass = ERROR_BY_CODE[code] ?? MarcaponyError
   return new ErrorClass(status, code, message, fields)
+}
+
+/**
+ * The scope a missing-scope answer names: `details.scope` when the platform
+ * sends it, else the quoted name in its message (`This key lacks the
+ * "records:read" scope`).
+ */
+function missingScopeOf(
+  details: Record<string, unknown> | undefined,
+  message: string,
+): string | null {
+  if (typeof details?.scope === 'string' && details.scope) return details.scope
+  return /lacks the "([^"]+)" scope/.exec(message)?.[1] ?? null
 }
 
 /**

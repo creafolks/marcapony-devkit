@@ -34,6 +34,11 @@ export interface DeploymentView {
    * in `warnings`. Absent on platforms that do not send notices.
    */
   notices?: DeployNotice[]
+  /**
+   * The app is in test mode: its requests are marked as tests. Absent on
+   * platforms that do not report it.
+   */
+  testMode?: boolean
 }
 
 /** A newer CLI or SDK is available. Informational: it never blocks a deploy. */

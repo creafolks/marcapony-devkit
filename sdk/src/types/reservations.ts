@@ -58,6 +58,22 @@ export interface AvailabilityDay {
   slots: AvailabilitySlot[]
 }
 
+/** One opening range, both ends HH:MM wall-clock in `Availability.timezone`. */
+export interface OpeningRange {
+  open: string
+  close: string
+}
+
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
+
+/**
+ * The weekly opening hours: for each weekday, `null` when closed or the
+ * opening ranges in order (more than one when the day is split, for a lunch
+ * break). Opening hours only; bookings, blocked times and holidays are not in
+ * it, so a day can be open here and still have no free time in `days`.
+ */
+export type WeeklyHours = Record<Weekday, OpeningRange[] | null>
+
 /** Open and taken booking times, without anything about the bookings behind them. */
 export interface Availability {
   timezone: string
@@ -67,6 +83,16 @@ export interface Availability {
   slotDuration: number
   isFullDay: boolean
   bookableResourceId: string | null
+  /**
+   * The business's weekly opening hours, from the same schedule as `days`
+   * (the given resource's when `bookableResourceId` is set). Use it to show
+   * "open Mon–Fri 10:00–18:00, Sat 10:00–14:00" instead of hard-coding hours.
+   * On a booking invite's `availability` they are the hours of the calendar
+   * the invite books into (the invited person's own when it names one), even
+   * though `bookableResourceId` is null there. Absent from a platform that
+   * does not send it yet.
+   */
+  weeklyHours?: WeeklyHours
   days: AvailabilityDay[]
 }
 

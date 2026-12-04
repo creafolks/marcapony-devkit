@@ -447,6 +447,7 @@ async function run(command: string[], flags: Record<string, string | boolean>): 
         force: flags.force === true,
         direct: flags.direct === true,
         checkKeyExpiry: true,
+        waitForAddress: true,
       })
       if (json) console.log(JSON.stringify({ ok: true, ...result }))
       return EXIT.ok

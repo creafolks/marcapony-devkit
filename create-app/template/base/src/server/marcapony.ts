@@ -1,4 +1,5 @@
 import { createClient, MarcaponyError, type Identity } from 'marcapony-sdk'
+import { missingScopeResponse } from './errors'
 
 /**
  * The one place that owns the Marcapony env contract and builds the client.
@@ -68,12 +69,15 @@ export async function siteThemeResponse(env: MarcaponyBindings): Promise<Respons
 }
 
 /**
- * Turns a failed call into a JSON answer for the browser. A Marcapony error
- * keeps its status (401 not signed in, 403 not allowed, 404, 422 invalid
- * input, 429) so the interface can tell the visitor what happened; anything
- * else is a 500.
+ * Turns a failed call into a JSON answer for the browser. A missing scope
+ * becomes a 403 that says which permission the owner has to turn on; any
+ * other Marcapony error keeps its status (401 not signed in, 403 not allowed,
+ * 404, 422 invalid input, 429) so the interface can tell the visitor what
+ * happened; anything else is a 500.
  */
 export function errorResponse(err: unknown): Response {
+  const missingScope = missingScopeResponse(err)
+  if (missingScope) return missingScope
   if (err instanceof MarcaponyError && err.status >= 400 && err.status < 500) {
     return Response.json({ error: err.message, code: err.code }, { status: err.status })
   }

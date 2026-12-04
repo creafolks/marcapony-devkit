@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { createClient, ProductStatus } from '../index'
+import { createClient, ProductStatus, type Availability } from '../index'
 import {
   ConflictError,
   InsufficientScopeError,
@@ -66,8 +66,20 @@ describe('createClient', () => {
       slotDuration: 30,
       isFullDay: false,
       bookableResourceId: null,
+      weeklyHours: {
+        mon: [
+          { open: '10:00', close: '12:30' },
+          { open: '13:30', close: '18:00' },
+        ],
+        tue: [{ open: '10:00', close: '18:00' }],
+        wed: [{ open: '10:00', close: '18:00' }],
+        thu: [{ open: '10:00', close: '18:00' }],
+        fri: [{ open: '10:00', close: '18:00' }],
+        sat: [{ open: '10:00', close: '14:00' }],
+        sun: null,
+      },
       days: [{ date: '2026-12-07', isOpen: true, slots: [{ time: '10:00', available: true }] }],
-    }
+    } satisfies Availability
     const { fetch, calls } = makeFetch([jsonResponse({ data: availability })])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
     expect(await mp.availability.list({ from: '2026-12-07', to: '2026-12-08' })).toEqual(
@@ -243,6 +255,29 @@ describe('createClient', () => {
     expect((err as InsufficientScopeError).message).toBe(
       'GET /orders → 403 insufficient_scope: This key lacks the "orders:write" scope',
     )
+    expect((err as InsufficientScopeError).scope).toBe('orders:write')
+  })
+
+  it('names the missing scope from details first, and null when the answer has none', async () => {
+    const { fetch } = makeFetch([
+      jsonResponse(
+        {
+          error: {
+            code: 'insufficient_scope',
+            message: 'This key lacks the "orders:write" scope',
+            details: { scope: 'availability:read' },
+          },
+        },
+        403,
+      ),
+      jsonResponse({ error: { code: 'insufficient_scope', message: 'Not allowed' } }, 403),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    const fromDetails = await mp.orders.list().catch((e: unknown) => e)
+    expect((fromDetails as InsufficientScopeError).scope).toBe('availability:read')
+    const unnamed = await mp.orders.list().catch((e: unknown) => e)
+    expect(unnamed).toBeInstanceOf(InsufficientScopeError)
+    expect((unnamed as InsufficientScopeError).scope).toBeNull()
   })
 
   it('surfaces validation fields', async () => {
