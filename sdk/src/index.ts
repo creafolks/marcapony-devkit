@@ -41,8 +41,10 @@ export { personaMarkdownToText, renderPersonaMarkdown } from './markdown.js'
 export type {
   AvailabilityBlocksResource,
   AvailabilityResource,
+  ReservationInvitesResource,
   ReservationsResource,
 } from './resources/reservations.js'
+export { INVITE_TOKEN_HEADER } from './resources/reservations.js'
 export type { BusinessResource } from './resources/business.js'
 export type { RegionsResource, SiteResource } from './resources/site.js'
 export * from './errors.js'

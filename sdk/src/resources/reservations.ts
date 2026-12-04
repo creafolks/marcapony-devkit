@@ -4,12 +4,16 @@ import type {
   Availability,
   AvailabilityBlock,
   AvailabilityQuery,
+  BookedReservationInvite,
+  BookReservationInviteInput,
   CreatedReservation,
   CreateReservationInput,
   ListParams,
   Page,
   RequestOptions,
   Reservation,
+  ReservationInvite,
+  ReservationInviteQuery,
   ReservationStatusChange,
   UpdateReservationStatusInput,
   WriteResult,
@@ -57,6 +61,41 @@ export function availabilityResource(t: Transport) {
   }
 }
 
+/** The header an invite's token travels in, so it stays out of URLs and request logs. */
+export const INVITE_TOKEN_HEADER = 'x-marcapony-invite-token'
+
+export function reservationInvitesResource(t: Transport) {
+  const withToken = (token: string): Transport => {
+    if (typeof token !== 'string' || token.trim() === '') {
+      throw new Error('marcapony-sdk: an invite token is required')
+    }
+    return t.withHeaders({ [INVITE_TOKEN_HEADER]: token })
+  }
+  return {
+    /**
+     * The invite a link's token opens (scope `reservation-invites:use`): the
+     * meeting, the pick if there is one, and the open times. An unknown,
+     * replaced or withdrawn token throws `NotFoundError`; an invite that ran
+     * out before a time was picked throws `InviteExpiredError`.
+     */
+    get: (token: string, query?: ReservationInviteQuery): Promise<ReservationInvite> =>
+      get(withToken(token), path`/reservation-invites/current`, query),
+    /**
+     * Picks a time, or moves the pick while `booking.canChange` is true. The
+     * booking is confirmed at once. A time taken in between throws
+     * `ConflictError` with code `slot_taken`: read the invite again and let the
+     * customer choose another.
+     */
+    book: (
+      token: string,
+      input: BookReservationInviteInput,
+      options?: RequestOptions,
+    ): Promise<BookedReservationInvite> =>
+      create(withToken(token), path`/reservation-invites/current/book`, input, options),
+  }
+}
+
 export type ReservationsResource = ReturnType<typeof reservationsResource>
 export type AvailabilityBlocksResource = ReturnType<typeof availabilityBlocksResource>
 export type AvailabilityResource = ReturnType<typeof availabilityResource>
+export type ReservationInvitesResource = ReturnType<typeof reservationInvitesResource>

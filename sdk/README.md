@@ -78,7 +78,8 @@ The owner turns test mode off in the dashboard.
 
 Every non-2xx response throws a subclass of `MarcaponyError` with `status`,
 `code` and `fields`: `ValidationError`, `InsufficientScopeError`,
-`PermissionDeniedError`, `NotFoundError`, `ConflictError`, `RateLimitError`,
+`PermissionDeniedError`, `NotFoundError`, `ConflictError`, `InviteExpiredError`,
+`RateLimitError`,
 `TierLimitError`, `PluginRequiredError`, `UnauthorizedError`, `ServerError`.
 `tier_limit_exceeded` and `plugin_required` are permanent for the current plan;
 do not retry them.
@@ -414,6 +415,55 @@ const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' }
 - `bookableResourceId` only reads one person's grid. Booking that person is
   not available to apps yet (`reservations.create` takes no resource), so a
   per-person booking flow cannot be finished from an app today.
+
+## Booking invites
+
+The business picks a customer and describes a meeting in its dashboard, and
+gets a link to your app that ends in `?davet=<token>`. Your page shows that
+customer the meeting and lets them pick only the time.
+`mp.reservationInvites` (scope `reservation-invites:use`) does both steps:
+
+```ts
+const token = new URL(request.url).searchParams.get('davet')
+if (!token) return notFound()
+
+const invite = await mp.reservationInvites.get(token, { from: '2026-12-07', to: '2026-12-13' })
+// { status: 'pending', greetingName: 'Ada', businessName: 'Acme', topic: 'Yearly review',
+//   durationMinutes: 30, locale: null, window: { from: '2026-12-07', to: '2026-12-20' },
+//   booking: null,
+//   availability: { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, …, days: […] } }
+
+const booked = await mp.reservationInvites.book(
+  token,
+  { date: '2026-12-08', time: '10:00' },
+  { idempotencyKey },
+)
+// booked.booking → { date: '2026-12-08', time: '10:00', canChange: true }
+```
+
+- The token is the only credential of the page, so treat it like a password:
+  call these methods on your server, never log the token or put it in an
+  analytics event, and take it out of the address bar once the page has
+  loaded (`history.replaceState`). The SDK sends it in a header, not in the
+  URL.
+- The answer holds only what the customer needs: a first name to greet, the
+  business name, the topic, the length, the picked time and the open times.
+  It carries no e-mail, phone or id, and nothing about other bookings.
+- `availability` has the shape `availability.list()` answers, cut to the
+  invite's `window` and at most 31 days per call; pass `from` and `to` to
+  page through a longer window. It is `null` when no time can be picked.
+- `book` confirms the booking at once. Calling it again moves the booking
+  while `booking.canChange` is true; after that it throws `ConflictError`
+  with code `change_window_closed`. A time taken in between throws
+  `ConflictError` with code `slot_taken`: read the invite again and let the
+  customer choose another.
+- `status: 'cancelled'` means a time was picked and the business cancelled
+  that booking later. A token that is unknown, replaced by a newer link or
+  withdrawn throws `NotFoundError`. An invite that ran out before a time was
+  picked throws `InviteExpiredError`: ask the customer to request a new link.
+- In test mode `book` books nothing and answers with `simulated: true`.
+- It exists on the base client only (`mp.reservationInvites`): the invite,
+  not a signed-in person, decides what the page may see.
 
 ## The business record
 

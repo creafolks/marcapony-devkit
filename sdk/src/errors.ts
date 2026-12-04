@@ -46,6 +46,12 @@ export class RateLimitError extends MarcaponyError {
 }
 export class ConflictError extends MarcaponyError {}
 /**
+ * A booking invite ran out before its customer picked a time
+ * (`invite_expired`, status 410). The business can make a new link; ask the
+ * customer to request one.
+ */
+export class InviteExpiredError extends MarcaponyError {}
+/**
  * The collection already holds as many records as its `maxRows` allows
  * (`collection_full`): per customer on a customer collection, in all on a
  * shared one. Replacing or deleting a record still works; this is the app's
@@ -112,6 +118,9 @@ const ERROR_BY_CODE: Record<
   plugin_required: PluginRequiredError,
   tier_limit_exceeded: TierLimitError,
   conflict: ConflictError,
+  slot_taken: ConflictError,
+  change_window_closed: ConflictError,
+  invite_expired: InviteExpiredError,
   invalid_identity: UnauthorizedError,
   scoped_route_required: PermissionDeniedError,
   identity_required: PermissionDeniedError,
