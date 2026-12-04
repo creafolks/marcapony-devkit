@@ -865,6 +865,7 @@ describe('source push', () => {
       { data: { id: 'dep-1', status: 'live', hostname: 'a.example.com', error: null } },
       201,
     )
+  const answering = (): Response => new Response('ok', { status: 200 })
 
   it('collects source honouring built-in excludes, build outputs and .gitignore', () => {
     scaffold()
@@ -950,7 +951,8 @@ describe('source push', () => {
 
   it('passes --no-source from the command line to the deploy', async () => {
     scaffold()
-    const { fetch: fetchImpl, calls } = makeFetch([live()])
+    // The command line waits for the address to answer before printing it.
+    const { fetch: fetchImpl, calls } = makeFetch([live()], { 'a.example.com/': answering })
     const realFetch = globalThis.fetch
     const log = console.log
     globalThis.fetch = fetchImpl
@@ -971,7 +973,9 @@ describe('source push', () => {
     scaffold()
     mkdirSync(join(dir, '.marcapony'), { recursive: true })
     writeFileSync(join(dir, '.marcapony', 'cli.json'), '{"cliEnv":"local"}\n')
-    const { fetch: fetchImpl, calls } = makeFetch([live(), live()])
+    const { fetch: fetchImpl, calls } = makeFetch([live(), live()], {
+      'a.example.com/': answering,
+    })
     const realFetch = globalThis.fetch
     const log = console.log
     const error = console.error

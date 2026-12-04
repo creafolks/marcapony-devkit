@@ -323,7 +323,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     const answering =
       local ||
       !options.waitForAddress ||
-      (await waitForAddress(url, options.fetchImpl ?? globalThis.fetch, sleep))
+      (await waitForAddress(`${url}/`, options.fetchImpl ?? globalThis.fetch, sleep))
     log(
       answering
         ? `Live: ${url}`
