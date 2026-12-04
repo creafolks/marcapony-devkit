@@ -4,6 +4,42 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.20.0] - 2026-12-05
+
+Both additions need a platform release that is not live yet. Until it is,
+`events.emit()` answers `NotFoundError` and no action call reaches the app.
+
+### Added
+
+- `events.emit(name, data?, { idempotencyKey? })`: says that something
+  happened in the app, so the owner's automations can react. `name` is an
+  event the app declares under `events` in `marcapony.json` and `data` holds
+  the fields that event declares. Server only: it is not on `forRequest()` and
+  not in `marcapony-sdk/browser`. From a test environment, or while the app is
+  in test mode, the call answers `{ ignored: 'test' }` instead of throwing.
+  The daily limit is raised as a `RateLimitError` with the code `event_quota`
+  (exported as `EVENT_QUOTA_CODE`) and is never retried. `EmittedEvent`,
+  `EventData` and `EventsResource` are exported.
+- `actionsHandler(mp, { actions, basePath? })`: a ready request handler for
+  the actions an app declares under `actions` in `marcapony.json`. The
+  platform calls `POST <actionsPath>/<action>`; the handler answers only a
+  call whose `x-marcapony-action` token the platform signed for this app, this
+  action and exactly this body, and that has not run out. A handler gets the
+  input and a context with `caller` (`automation`, `agent` or `member`),
+  `member` (the verified team member when a person called), `automationId`,
+  `runId`, `request` and `mp`, a client that sends the call's
+  `x-marcapony-chain` depth back with every request. It answers
+  `200 { output }`, or `{ error: { code, message } }` with the status;
+  `ActionError` refuses with your own code. Needs `appId` on the client.
+  `ACTION_HEADER`, `CHAIN_HEADER`, `ActionCaller`, `ActionContext`,
+  `ActionHandler`, `ActionOutput` and `ActionsHandlerOptions` are exported.
+- `PermissionDeniedError` for `server_only` (status 403).
+
+### Changed
+
+- `identity()` and `actionsHandler` read one cached key set. An identity token
+  is never accepted as an action token, nor an action token as an identity.
+
 ## [0.19.0] - 2026-12-04
 
 ### Added

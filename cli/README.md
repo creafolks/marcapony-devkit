@@ -420,6 +420,9 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `signInScreen`       | no       | Portal apps: how the sign-in pages look for this app's visitors; see below      |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
 | `settings`           | no       | What an account fills in when it installs the app from the Hub; see "Settings for installed apps" |
+| `events`             | no       | What the app can say happened, for the owner's automations; see "Events and actions" |
+| `actions`            | no       | What the app can be asked to do; see "Events and actions"                       |
+| `actionsPath`        | no       | Where the platform sends action calls (default `/_actions`)                     |
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
@@ -462,6 +465,73 @@ are for apps with `"placement": "portal"`.
   `background.image` are paths in the app's public files. The portal's colours, fonts and form fields
   stay as the business set them, and the owner can switch the app's screen off
   on the app's page in the dashboard.
+
+A mistake in these fields stops `marcapony app deploy` before the build.
+
+### Events and actions
+
+An app can tell the business that something happened (an event) and can be
+asked to do something (an action). Both are declared here, so the automation
+builder knows them before the app has ever run. They need a platform release
+that is not live yet; until then a deploy that declares them is refused.
+
+```json
+{
+  "permissions": [{ "id": "points.manage", "label": "Manage points" }],
+  "events": [
+    {
+      "name": "prize_won",
+      "label": "Prize won",
+      "description": "A visitor spun the wheel and won a prize.",
+      "fields": [
+        { "key": "prize", "label": "Prize", "type": "string" },
+        { "key": "customerEmail", "label": "E-mail", "type": "string" }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "add_points",
+      "label": "Add points",
+      "description": "Adds loyalty points to a customer.",
+      "effect": "write",
+      "callers": ["automation", "agent"],
+      "permission": "points.manage",
+      "input": [
+        { "key": "customerEmail", "label": "E-mail", "type": "string", "required": true },
+        { "key": "points", "label": "Points", "type": "number", "required": true }
+      ],
+      "output": [{ "key": "balance", "label": "Balance", "type": "number" }]
+    }
+  ],
+  "actionsPath": "/_actions"
+}
+```
+
+- `name`: lower case letters, digits and underscores, starting with a letter,
+  unique in its list. At most 20 events and 20 actions.
+- `label` (at most 80 characters) is what the owner sees. `description` (at
+  most 500) is optional on an event and required on an action: the automation
+  builder and an AI assistant read it to decide when to call the action.
+- `fields`, `input` and `output`: at most 20 entries each, with a `key`
+  (letters, digits and underscores), a `label` and a `type` of `string`,
+  `number`, `boolean` or `date`. No nested values. An input may be
+  `"required": true`.
+- `effect`: `read` for an action that changes nothing, `write` for one that
+  does. An AI assistant asks the person before a `write`.
+- `callers`: who may call the action, any of `automation` (a step of the
+  owner's automations), `agent` (the owner's AI assistant) and `member` (a team
+  member, from the dashboard). `["automation"]` when omitted.
+- `permission`: one of the ids under `permissions`. On a team app, a person
+  needs it to call the action.
+- `actionsPath`: where the platform sends the calls, as
+  `POST <actionsPath>/<action>`. It may not be under `/_marcapony/`. List it
+  under `routes.server` (for example `/_actions/*`) so the calls always reach
+  the server.
+
+The app's server emits an event with `mp.events.emit(name, data)` and answers
+action calls with `actionsHandler`; both are in the SDK's README. An event
+from a test environment, or from an app in test mode, starts no automation.
 
 A mistake in these fields stops `marcapony app deploy` before the build.
 

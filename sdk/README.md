@@ -716,6 +716,93 @@ You are the data controller for your players: the end-user ids you pass or the
 handler's cookie creates, and everything players type. Say so in your privacy
 notice, and do not put personal data in `endUser` or `metadata`.
 
+## Events and actions
+
+An app can tell the business that something happened, and can be asked to do
+something. Both are declared in `marcapony.json` (see the CLI's README) and
+need a platform release that is not live yet.
+
+### Events
+
+```ts
+const emitted = await mp.events.emit('prize_won', { prize: '10% off', couponCode: 'X7K2' })
+if (emitted.ignored === 'test') {
+  // A test environment, or the app is in test mode: checked, not stored.
+}
+```
+
+- The name is one of the app's declared `events`, and `data` holds only the
+  fields that event declares, with their types. Anything else is a
+  `ValidationError` that names the field. `data` is at most 4 KB.
+- The owner can start an automation from the event and use its fields in
+  conditions and in the text of a mail.
+- Server only. `events` is on the client from `createClient`, never on
+  `forRequest()`, and the platform refuses an emit that carries a signed-in
+  person (`server_only`): an event is something your server decided.
+- Test traffic triggers nothing: the call answers `{ ignored: 'test' }` and no
+  automation runs.
+- An app may emit 1,000 events a day. Past that the call throws a
+  `RateLimitError` with the code `event_quota`, without retrying.
+- Pass `{ idempotencyKey }` as the third argument so a retried emit counts
+  once.
+
+### `actionsHandler`
+
+An automation step, the owner's AI assistant or a team member can call an
+action the app declares. The platform sends the call to the app's server, and
+`actionsHandler` answers it:
+
+```ts
+import { Hono } from 'hono'
+import { ActionError, actionsHandler, createClient } from 'marcapony-sdk'
+
+const app = new Hono<{ Bindings: Env }>()
+app.all('/_actions/*', (c) => {
+  const mp = createClient({
+    apiKey: c.env.MARCAPONY_API_KEY,
+    baseUrl: c.env.MARCAPONY_API_URL,
+    appId: c.env.MARCAPONY_APP_ID,
+  })
+  return actionsHandler(mp, {
+    actions: {
+      add_points: async (input, ctx) => {
+        const customer = await findCustomer(String(input.customerEmail))
+        if (!customer) throw new ActionError('unknown_customer', 'No customer has this e-mail', 404)
+        const balance = await addPoints(customer, Number(input.points))
+        await ctx.mp.events.emit('points_added', { balance })
+        return { balance }
+      },
+    },
+  })(c.req.raw)
+})
+```
+
+- **Where.** `POST <basePath>/<action>`; `basePath` is the manifest's
+  `actionsPath`, `/_actions` by default.
+- **Proof of origin.** Every call carries a short-lived signed token in
+  `x-marcapony-action`. The handler answers only a call the platform signed
+  for this app, this action and exactly this body; anything else gets a 401
+  and never reaches your code. It needs `appId` on the client.
+- **Input.** The first argument is the `input` object. The platform has
+  checked it against the action's declared `input` before the call.
+- **Context.** `ctx.caller` is `automation`, `agent` or `member`.
+  `ctx.member` is the verified team member when a person called an action of
+  a team app (check `ctx.member.can('points.manage')` yourself for anything
+  beyond the action's own `permission`), else null. `ctx.automationId` and
+  `ctx.runId` name the automation run. `ctx.request` is the call itself, so
+  `ctx.mp.forRequest(ctx.request)` acts as that member.
+- **`ctx.mp`.** Use it instead of your own client inside a handler. It sends
+  the call's `x-marcapony-chain` depth back with every request, so an event
+  the handler emits is known to be caused by this call and an event and an
+  action cannot keep triggering each other without end.
+- **Answer.** Return the action's declared `output` values, or nothing. The
+  handler answers `200 { output }`. Throw an `ActionError(code, message,
+  status?)` to refuse; any other error becomes a 500 without its message.
+  Errors are `{ error: { code, message } }`.
+- **Limits.** A call must answer within 10 seconds, and the body and the
+  answer are at most 64 KB each. Three failed runs in a row pause the
+  automation.
+
 ## License
 
 Proprietary: free to install, bundle into your own applications, and ship those
