@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { CollectionEntry } from './collections.js'
+import type { ActionDeclaration, EventDeclaration } from './events-actions.js'
 import type { SignInScreenDeclaration } from './sign-in.js'
 
 /**
@@ -96,6 +97,19 @@ export interface MarcaponyConfig {
    * (their records are kept for 30 days).
    */
   collections?: CollectionEntry[]
+  /**
+   * What the app can say happened. The server emits one with
+   * `mp.events.emit(name, data)`, and the owner can start an automation from
+   * it. At most 20. Version 2.
+   */
+  events?: EventDeclaration[]
+  /**
+   * What the app can be asked to do: handlers the platform calls on the app's
+   * server, from an automation or for a person. At most 20. Version 2.
+   */
+  actions?: ActionDeclaration[]
+  /** Where the platform sends action calls. Default `/_actions`. Version 2. */
+  actionsPath?: string
 }
 
 export const CONFIG_FILE = 'marcapony.json'

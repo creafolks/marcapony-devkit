@@ -1,0 +1,1932 @@
+{
+  "$comment": "The platform's rules for events, actions and actionsPath in marcapony.json, as cases. Each manifest is the part of a version 2 file the rules read. The platform keeps the same cases; a change here belongs there too.",
+  "cases": [
+    {
+      "case": "an event and an action with every field",
+      "manifest": {
+        "permissions": [
+          {
+            "id": "points.manage",
+            "label": "Manage points",
+            "grants": []
+          }
+        ],
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "description": "A visitor spun the wheel and won a prize.",
+            "fields": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "couponCode",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "amount",
+                "label": "Value",
+                "type": "number"
+              },
+              {
+                "key": "firstSpin",
+                "label": "Value",
+                "type": "boolean"
+              },
+              {
+                "key": "wonAt",
+                "label": "Value",
+                "type": "date"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["automation", "agent"],
+            "permission": "points.manage",
+            "input": [
+              {
+                "key": "customerEmail",
+                "label": "Value",
+                "type": "string",
+                "required": true
+              },
+              {
+                "key": "points",
+                "label": "Value",
+                "type": "number",
+                "required": true
+              },
+              {
+                "key": "note",
+                "label": "Value",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "output": [
+              {
+                "key": "balance",
+                "label": "Value",
+                "type": "number"
+              }
+            ]
+          }
+        ],
+        "actionsPath": "/_actions"
+      },
+      "ok": true
+    },
+    {
+      "case": "an event with a name and a label only",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an action with the required fields only",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an action every caller may call",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["automation", "agent", "member"]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "a read action for agents only",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "read",
+            "callers": ["agent"]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "empty lists",
+      "manifest": {
+        "events": [],
+        "actions": []
+      },
+      "ok": true
+    },
+    {
+      "case": "an event and an action with the same name",
+      "manifest": {
+        "events": [
+          {
+            "name": "sync",
+            "label": "Synced"
+          }
+        ],
+        "actions": [
+          {
+            "name": "sync",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "a name of 48 characters",
+      "manifest": {
+        "events": [
+          {
+            "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "a label of 80 and a description of 500 characters",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+            "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "20 events",
+      "manifest": {
+        "events": [
+          {
+            "name": "e0",
+            "label": "Prize won"
+          },
+          {
+            "name": "e1",
+            "label": "Prize won"
+          },
+          {
+            "name": "e2",
+            "label": "Prize won"
+          },
+          {
+            "name": "e3",
+            "label": "Prize won"
+          },
+          {
+            "name": "e4",
+            "label": "Prize won"
+          },
+          {
+            "name": "e5",
+            "label": "Prize won"
+          },
+          {
+            "name": "e6",
+            "label": "Prize won"
+          },
+          {
+            "name": "e7",
+            "label": "Prize won"
+          },
+          {
+            "name": "e8",
+            "label": "Prize won"
+          },
+          {
+            "name": "e9",
+            "label": "Prize won"
+          },
+          {
+            "name": "e10",
+            "label": "Prize won"
+          },
+          {
+            "name": "e11",
+            "label": "Prize won"
+          },
+          {
+            "name": "e12",
+            "label": "Prize won"
+          },
+          {
+            "name": "e13",
+            "label": "Prize won"
+          },
+          {
+            "name": "e14",
+            "label": "Prize won"
+          },
+          {
+            "name": "e15",
+            "label": "Prize won"
+          },
+          {
+            "name": "e16",
+            "label": "Prize won"
+          },
+          {
+            "name": "e17",
+            "label": "Prize won"
+          },
+          {
+            "name": "e18",
+            "label": "Prize won"
+          },
+          {
+            "name": "e19",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "20 actions",
+      "manifest": {
+        "actions": [
+          {
+            "name": "a0",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a1",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a2",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a3",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a4",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a5",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a6",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a7",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a8",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a9",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a10",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a11",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a12",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a13",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a14",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a15",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a16",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a17",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a18",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a19",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "20 fields, 20 inputs and 20 outputs",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "input": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              }
+            ],
+            "output": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an actions path of its own",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/hooks/actions"
+      },
+      "ok": true
+    },
+    {
+      "case": "an actions path without actions",
+      "manifest": {
+        "actionsPath": "/_actions"
+      },
+      "ok": true
+    },
+    {
+      "case": "21 events",
+      "manifest": {
+        "events": [
+          {
+            "name": "e0",
+            "label": "Prize won"
+          },
+          {
+            "name": "e1",
+            "label": "Prize won"
+          },
+          {
+            "name": "e2",
+            "label": "Prize won"
+          },
+          {
+            "name": "e3",
+            "label": "Prize won"
+          },
+          {
+            "name": "e4",
+            "label": "Prize won"
+          },
+          {
+            "name": "e5",
+            "label": "Prize won"
+          },
+          {
+            "name": "e6",
+            "label": "Prize won"
+          },
+          {
+            "name": "e7",
+            "label": "Prize won"
+          },
+          {
+            "name": "e8",
+            "label": "Prize won"
+          },
+          {
+            "name": "e9",
+            "label": "Prize won"
+          },
+          {
+            "name": "e10",
+            "label": "Prize won"
+          },
+          {
+            "name": "e11",
+            "label": "Prize won"
+          },
+          {
+            "name": "e12",
+            "label": "Prize won"
+          },
+          {
+            "name": "e13",
+            "label": "Prize won"
+          },
+          {
+            "name": "e14",
+            "label": "Prize won"
+          },
+          {
+            "name": "e15",
+            "label": "Prize won"
+          },
+          {
+            "name": "e16",
+            "label": "Prize won"
+          },
+          {
+            "name": "e17",
+            "label": "Prize won"
+          },
+          {
+            "name": "e18",
+            "label": "Prize won"
+          },
+          {
+            "name": "e19",
+            "label": "Prize won"
+          },
+          {
+            "name": "e20",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "21 actions",
+      "manifest": {
+        "actions": [
+          {
+            "name": "a0",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a1",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a2",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a3",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a4",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a5",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a6",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a7",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a8",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a9",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a10",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a11",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a12",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a13",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a14",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a15",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a16",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a17",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a18",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a19",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "a20",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "21 event fields",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f20",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "21 inputs",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "input": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f20",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "21 outputs",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "output": [
+              {
+                "key": "f0",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f1",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f2",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f3",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f4",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f5",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f6",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f7",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f8",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f9",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f10",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f11",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f12",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f13",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f14",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f15",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f16",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f17",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f18",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f19",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "f20",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an event name with a capital letter",
+      "manifest": {
+        "events": [
+          {
+            "name": "PrizeWon",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an event name with a hyphen",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize-won",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an action name that starts with a digit",
+      "manifest": {
+        "actions": [
+          {
+            "name": "1st",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a name of 49 characters",
+      "manifest": {
+        "actions": [
+          {
+            "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an event name used twice",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an action name used twice",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          },
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "read"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an event without a label",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an empty label",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": ""
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a label of 81 characters",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an event description of 501 characters",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an action without a description",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an action description of 501 characters",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "effect": "write"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an action without an effect",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds points."
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an unknown effect",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "delete"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an object field",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a field with nested fields",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "string",
+                "fields": [
+                  {
+                    "key": "inner",
+                    "label": "Value",
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a field without a type",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "input": [
+              {
+                "key": "points",
+                "label": "Points"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a field without a label",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "output": [
+              {
+                "key": "balance",
+                "type": "number"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a field key with a dot",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "customer.email",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a field key used twice",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "input": [
+              {
+                "key": "points",
+                "label": "Value",
+                "type": "number"
+              },
+              {
+                "key": "points",
+                "label": "Value",
+                "type": "number"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "required on an event field",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "fields": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "string",
+                "required": true
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "required on an output",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "output": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "string",
+                "required": true
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "required that is not true or false",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "input": [
+              {
+                "key": "prize",
+                "label": "Value",
+                "type": "string",
+                "required": "yes"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "no caller",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": []
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "the reserved caller customer",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["automation", "customer"]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "the reserved caller public",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["public"]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an unknown caller",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["app"]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a caller listed twice",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": ["agent", "agent"]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "callers that is not a list",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "callers": "automation"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a permission the app does not declare",
+      "manifest": {
+        "permissions": [
+          {
+            "id": "points.read",
+            "label": "Read points",
+            "grants": []
+          }
+        ],
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "permission": "points.manage"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a permission with no permissions declared",
+      "manifest": {
+        "permissions": [],
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "permission": "points.manage"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path under the platform's prefix",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "/_marcapony/actions"
+      },
+      "ok": false
+    },
+    {
+      "case": "an actions path without a leading slash",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write"
+          }
+        ],
+        "actionsPath": "actions"
+      },
+      "ok": false
+    },
+    {
+      "case": "an unknown field on an event",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won",
+            "callers": ["automation"]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an unknown field on an action",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "timeout": 30
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "events that is not a list",
+      "manifest": {
+        "events": {
+          "prize_won": {
+            "label": "Prize won"
+          }
+        }
+      },
+      "ok": false
+    }
+  ]
+}
