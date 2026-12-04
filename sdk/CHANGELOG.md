@@ -4,6 +4,18 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.19.0] - 2026-12-04
+
+### Added
+
+- `Availability.weeklyHours`: the weekly opening hours behind the grid, per
+  weekday (`mon` … `sun`), `null` when closed or a list of
+  `{ open: 'HH:MM', close: 'HH:MM' }` ranges in the availability's
+  `timezone`. Optional, since a platform that does not send it yet leaves it
+  out. `WeeklyHours`, `Weekday` and `OpeningRange` are exported.
+- `InsufficientScopeError.scope`: the scope the key lacks, read from the
+  error's details or its message; null when the answer names none.
+
 ## [0.18.0] - 2026-12-04
 
 ### Added

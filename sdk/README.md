@@ -81,6 +81,9 @@ Every non-2xx response throws a subclass of `MarcaponyError` with `status`,
 `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `InviteExpiredError`,
 `RateLimitError`,
 `TierLimitError`, `PluginRequiredError`, `UnauthorizedError`, `ServerError`.
+`InsufficientScopeError` also carries `scope`, the scope the key lacks (for
+example `"availability:read"`), so the app can tell the owner which permission
+to turn on in the panel; it is null when the platform did not name one.
 `tier_limit_exceeded` and `plugin_required` are permanent for the current plan;
 do not retry them.
 
@@ -397,8 +400,15 @@ times are open, day by day, so a visitor can pick one:
 const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' })
 // { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, isFullDay: false,
 //   bookableResourceId: null,
+//   weeklyHours: { mon: [{ open: '10:00', close: '18:00' }], …, sat: [{ open: '10:00', close: '14:00' }], sun: null },
 //   days: [{ date: '2026-12-07', isOpen: true, slots: [{ time: '10:00', available: true }, …] }, …] }
 ```
+
+- `weeklyHours` is the weekly opening schedule the grid is built from, per
+  weekday (`mon` … `sun`): `null` when closed, or the opening ranges as
+  `{ open: 'HH:MM', close: 'HH:MM' }` in `timezone` (two ranges on a day with
+  a break). Show it instead of hard-coding opening hours. It holds opening
+  hours only, never bookings, blocked times or holidays.
 
 - It never returns a booking, a customer or the reason a time is taken: a
   booked, a blocked and an already past slot are all `available: false`. A
