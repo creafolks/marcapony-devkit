@@ -419,12 +419,19 @@ const grid = await mp.availability.list({ from: '2026-12-07', to: '2026-12-13' }
 ## Booking invites
 
 The business picks a customer and describes a meeting in its dashboard, and
-gets a link to your app that ends in `?davet=<token>`. Your page shows that
+gets a link to your app that ends in `#invite=<token>`. The token is in the URL
+fragment, which a browser never sends to a server, so it stays out of access
+logs: read it in the page and send it to your own server in a header or a
+request body, never in a URL. Your page shows that
 customer the meeting and lets them pick only the time.
 `mp.reservationInvites` (scope `reservation-invites:use`) does both steps:
 
 ```ts
-const token = new URL(request.url).searchParams.get('davet')
+// In the page:
+//   const token = new URLSearchParams(location.hash.slice(1)).get('invite')
+//   fetch('api/invite', { headers: { 'x-invite-token': token } })
+// On your server:
+const token = request.headers.get('x-invite-token')
 if (!token) return notFound()
 
 const invite = await mp.reservationInvites.get(token, { from: '2026-12-07', to: '2026-12-13' })
