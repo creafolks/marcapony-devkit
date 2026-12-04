@@ -444,8 +444,9 @@ const booked = await mp.reservationInvites.book(
 - The token is the only credential of the page, so treat it like a password:
   call these methods on your server, never log the token or put it in an
   analytics event, and take it out of the address bar once the page has
-  loaded (`history.replaceState`). The SDK sends it in a header, not in the
-  URL.
+  loaded (`history.replaceState`). Keep it on your server first, for example
+  in a short-lived `HttpOnly` cookie, so a reload still finds the invite. The
+  SDK sends it in a header, not in the URL.
 - The answer holds only what the customer needs: a first name to greet, the
   business name, the topic, the length, the picked time and the open times.
   It carries no e-mail, phone or id, and nothing about other bookings.
@@ -458,8 +459,8 @@ const booked = await mp.reservationInvites.book(
   `ConflictError` with code `slot_taken`: read the invite again and let the
   customer choose another.
 - `status: 'cancelled'` means a time was picked and the business cancelled
-  that booking later. A token that is unknown, replaced by a newer link or
-  withdrawn throws `NotFoundError`. An invite that ran out before a time was
+  that booking later. A token that is unknown, malformed, replaced by a newer
+  link or withdrawn throws `NotFoundError`, a malformed one without a request. An invite that ran out before a time was
   picked throws `InviteExpiredError`: ask the customer to request a new link.
 - In test mode `book` books nothing and answers with `simulated: true`.
 - It exists on the base client only (`mp.reservationInvites`): the invite,

@@ -1,3 +1,4 @@
+import { NotFoundError } from '../errors.js'
 import { path } from '../path.js'
 import { create, get, list, update, type Transport } from '../transport.js'
 import type {
@@ -64,22 +65,30 @@ export function availabilityResource(t: Transport) {
 /** The header an invite's token travels in, so it stays out of URLs and request logs. */
 export const INVITE_TOKEN_HEADER = 'x-marcapony-invite-token'
 
+/** URL-safe base64 of bounded length: the only shape an invite token has. */
+const INVITE_TOKEN_SHAPE = /^[A-Za-z0-9_-]{16,128}$/
+
 export function reservationInvitesResource(t: Transport) {
-  const withToken = (token: string): Transport => {
-    if (typeof token !== 'string' || token.trim() === '') {
-      throw new Error('marcapony-sdk: an invite token is required')
-    }
-    return t.withHeaders({ [INVITE_TOKEN_HEADER]: token })
-  }
+  // The token comes from a link the visitor controls. Anything that is not
+  // shaped like a token is answered as the API answers an unknown one, without
+  // a request: a damaged link must not turn into a header fetch refuses.
+  const withToken = (token: string): Transport | null =>
+    typeof token === 'string' && INVITE_TOKEN_SHAPE.test(token)
+      ? t.withHeaders({ [INVITE_TOKEN_HEADER]: token })
+      : null
+  const unknownInvite = (): Promise<never> =>
+    Promise.reject(new NotFoundError(404, 'not_found', 'Invite not found'))
   return {
     /**
      * The invite a link's token opens (scope `reservation-invites:use`): the
      * meeting, the pick if there is one, and the open times. An unknown,
-     * replaced or withdrawn token throws `NotFoundError`; an invite that ran
+     * malformed, replaced or withdrawn token throws `NotFoundError`; an invite that ran
      * out before a time was picked throws `InviteExpiredError`.
      */
-    get: (token: string, query?: ReservationInviteQuery): Promise<ReservationInvite> =>
-      get(withToken(token), path`/reservation-invites/current`, query),
+    get: (token: string, query?: ReservationInviteQuery): Promise<ReservationInvite> => {
+      const scoped = withToken(token)
+      return scoped ? get(scoped, path`/reservation-invites/current`, query) : unknownInvite()
+    },
     /**
      * Picks a time, or moves the pick while `booking.canChange` is true. The
      * booking is confirmed at once. A time taken in between throws
@@ -90,8 +99,12 @@ export function reservationInvitesResource(t: Transport) {
       token: string,
       input: BookReservationInviteInput,
       options?: RequestOptions,
-    ): Promise<BookedReservationInvite> =>
-      create(withToken(token), path`/reservation-invites/current/book`, input, options),
+    ): Promise<BookedReservationInvite> => {
+      const scoped = withToken(token)
+      return scoped
+        ? create(scoped, path`/reservation-invites/current/book`, input, options)
+        : unknownInvite()
+    },
   }
 }
 

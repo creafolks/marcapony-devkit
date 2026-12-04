@@ -14,7 +14,8 @@ minor release may contain breaking changes; each one is listed below.
   customer, the topic and the length; the page shows them and the open times,
   and the customer picks only the time. The token travels in the
   `x-marcapony-invite-token` header (exported as `INVITE_TOKEN_HEADER`),
-  never in the URL. Needs the new `reservation-invites:use` scope.
+  never in the URL; a token that is not shaped like one is answered with
+  `NotFoundError` without a request. Needs the new `reservation-invites:use` scope.
   `ReservationInvite`, `ReservationInviteBooking`, `ReservationInviteQuery`,
   `BookReservationInviteInput` and `BookedReservationInvite` are exported.
 - `InviteExpiredError` for `invite_expired` (status 410). `slot_taken` and

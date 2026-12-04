@@ -32,6 +32,7 @@ function makeFetch(responses: Array<Response | (() => Response)>): {
 }
 
 const KEY = 'mpk_test-key'
+const INVITE_TOKEN = 'kq3Zt0p9mB7s1XyW4vN8aR2cE6uH5jLdQfGiOoTzPlM'
 
 describe('createClient', () => {
   it('sends the bearer key and unwraps the envelope', async () => {
@@ -90,14 +91,14 @@ describe('createClient', () => {
     const { fetch, calls } = makeFetch([jsonResponse({ data: invite })])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
     expect(
-      await mp.reservationInvites.get('tok-1', { from: '2026-12-07', to: '2026-12-13' }),
+      await mp.reservationInvites.get(INVITE_TOKEN, { from: '2026-12-07', to: '2026-12-13' }),
     ).toEqual(invite as never)
     expect(calls[0]?.url).toBe(
       'https://x.test/ext/v1/reservation-invites/current?from=2026-12-07&to=2026-12-13',
     )
-    expect(calls[0]?.url).not.toContain('tok-1')
+    expect(calls[0]?.url).not.toContain(INVITE_TOKEN)
     const headers = calls[0]?.init.headers as Record<string, string>
-    expect(headers['x-marcapony-invite-token']).toBe('tok-1')
+    expect(headers['x-marcapony-invite-token']).toBe(INVITE_TOKEN)
   })
 
   it('books an invite time with the token header and an idempotency key', async () => {
@@ -115,7 +116,7 @@ describe('createClient', () => {
     const { fetch, calls } = makeFetch([jsonResponse({ data: booked })])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
     const result = await mp.reservationInvites.book(
-      'tok-1',
+      INVITE_TOKEN,
       { date: '2026-12-08', time: '10:00' },
       { idempotencyKey: 'pick-1' },
     )
@@ -124,21 +125,27 @@ describe('createClient', () => {
     expect(calls[0]?.init.method).toBe('POST')
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ date: '2026-12-08', time: '10:00' })
     const headers = calls[0]?.init.headers as Record<string, string>
-    expect(headers['x-marcapony-invite-token']).toBe('tok-1')
+    expect(headers['x-marcapony-invite-token']).toBe(INVITE_TOKEN)
     expect(headers['Idempotency-Key']).toBe('pick-1')
   })
 
-  it('refuses an empty invite token before any request and maps the invite errors', async () => {
+  it('answers a malformed invite token as not found before any request and maps the invite errors', async () => {
     const { fetch, calls } = makeFetch([
       jsonResponse({ error: { code: 'invite_expired', message: 'expired' } }, 410),
       jsonResponse({ error: { code: 'slot_taken', message: 'taken' } }, 409),
     ])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
-    expect(() => mp.reservationInvites.get('')).toThrow('an invite token is required')
+    // A damaged link: empty, blank, or characters no header can carry.
+    for (const bad of ['', ' ', 'ğ', 'short', 'a'.repeat(129), 'has space in the middle']) {
+      await expect(mp.reservationInvites.get(bad)).rejects.toBeInstanceOf(NotFoundError)
+      await expect(
+        mp.reservationInvites.book(bad, { date: '2026-12-08', time: '10:00' }),
+      ).rejects.toBeInstanceOf(NotFoundError)
+    }
     expect(calls).toHaveLength(0)
-    await expect(mp.reservationInvites.get('tok-1')).rejects.toBeInstanceOf(InviteExpiredError)
+    await expect(mp.reservationInvites.get(INVITE_TOKEN)).rejects.toBeInstanceOf(InviteExpiredError)
     const taken = await mp.reservationInvites
-      .book('tok-1', { date: '2026-12-08', time: '10:00' })
+      .book(INVITE_TOKEN, { date: '2026-12-08', time: '10:00' })
       .catch((error: unknown) => error)
     expect(taken).toBeInstanceOf(ConflictError)
     expect((taken as ConflictError).code).toBe('slot_taken')
