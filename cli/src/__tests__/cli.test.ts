@@ -918,9 +918,15 @@ describe('runDeploy', () => {
   it('waits for the app itself when the address is under a path', async () => {
     scaffold()
     const probes: Response[] = [
-      new Response('not found', { status: 404 }),
-      new Response(null, { status: 302, headers: { location: 'https://example.com/' } }),
-      new Response('<html></html>', { status: 200 }),
+      new Response('This app is not available', {
+        status: 404,
+        headers: { 'x-marcapony-app': 'not-found' },
+      }),
+      new Response('This app is not available', {
+        status: 404,
+        headers: { 'x-marcapony-app': 'not-found' },
+      }),
+      new Response(null, { status: 302, headers: { location: 'https://example.com/_apps/booking/tr/' } }),
     ]
     let probed = 0
     const { fetch: fetchImpl } = makeFetch(
@@ -953,11 +959,17 @@ describe('runDeploy', () => {
     expect(lines.some((line) => line.startsWith('Deployed.'))).toBe(false)
   })
 
-  it('says the address may take a while when a path address only ever answers 404', async () => {
+  it('says the address may take a while when a path address only ever gets the platform not-found', async () => {
     scaffold()
     const { fetch: fetchImpl } = makeFetch(
       [liveAt('meet.example.com', { url: 'https://example.com/_apps/booking/' })],
-      { 'example.com/_apps/booking/': () => new Response('not found', { status: 404 }) },
+      {
+        'example.com/_apps/booking/': () =>
+          new Response('This app is not available', {
+            status: 404,
+            headers: { 'x-marcapony-app': 'not-found' },
+          }),
+      },
     )
     const lines: string[] = []
 

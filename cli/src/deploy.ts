@@ -397,8 +397,9 @@ function liveAddress(
  * Polls the address until it answers, for about a minute. Any HTTP answer
  * counts except the platform's own "no site at this address" page and
  * Cloudflare's error for a hostname not routed yet; a DNS or connection
- * failure does not count either. For an address under a path, only a 2xx, 401
- * or 403 counts (see addressAnswers). False when it never answered.
+ * failure does not count either. For an address under a path, the platform's
+ * own "no app here" answer does not count (see addressAnswers). False when it
+ * never answered.
  */
 export async function waitForAddress(
   url: string,
@@ -426,12 +427,10 @@ async function addressAnswers(url: string, fetchImpl: typeof fetch): Promise<boo
     await response.body?.cancel().catch(() => undefined)
     // An address under a path (an app mounted under the site) is served by the
     // site's own host, which already answers before the app's mapping has
-    // propagated: with a plain 404 (no marker header) or a redirect. Only a
-    // real answer from the app counts there: success, or a sign-in refusal.
-    if (new URL(url).pathname !== '/') {
-      const { status } = response
-      return (status >= 200 && status < 300) || status === 401 || status === 403
-    }
+    // propagated. The platform marks that "no app here" answer with this
+    // header; anything else, a redirect or a 404 of the app's own included, is
+    // the app answering.
+    if (response.headers.get('x-marcapony-app') === 'not-found') return false
     // The platform answers an address it does not know yet with its own 404
     // page, marked with this header, until the new mapping has propagated.
     if (response.headers.get('x-marcapony-site')) return false
