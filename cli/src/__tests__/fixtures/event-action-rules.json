@@ -1890,6 +1890,21 @@
       "ok": false
     },
     {
+      "case": "a permission with the permissions field omitted",
+      "manifest": {
+        "actions": [
+          {
+            "name": "add_points",
+            "label": "Add points",
+            "description": "Adds loyalty points to a customer.",
+            "effect": "write",
+            "permission": "points.manage"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
       "case": "an actions path under the platform's prefix",
       "manifest": {
         "actions": [
