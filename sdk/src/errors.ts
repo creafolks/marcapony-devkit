@@ -143,6 +143,7 @@ const ERROR_BY_CODE: Record<
   scoped_route_required: PermissionDeniedError,
   identity_required: PermissionDeniedError,
   write_not_allowed: PermissionDeniedError,
+  server_only: PermissionDeniedError,
   server_error: ServerError,
   service_unavailable: ServerError,
   invalid_history: ValidationError,
@@ -167,6 +168,13 @@ const CODE_BY_STATUS: Record<number, string> = {
   422: 'validation_failed',
   429: 'rate_limited',
 }
+
+/**
+ * The app emitted as many events as one day allows (`event_quota`, status
+ * 429). Raised as a `RateLimitError` and never retried: the count starts again
+ * the next day.
+ */
+export const EVENT_QUOTA_CODE = 'event_quota'
 
 /** The `/ext/v1` error envelope. */
 interface ErrorBody {
@@ -198,7 +206,7 @@ export function errorFromResponse(
   const prefix = request ? `${request.method} ${request.path} → ${status} ${code}: ` : ''
   const message = `${prefix}${serverMessage}${fieldsSuffix}`
 
-  if (code === 'rate_limited') {
+  if (code === 'rate_limited' || code === EVENT_QUOTA_CODE) {
     // A negative or non-numeric Retry-After (HTTP-date form, a broken proxy)
     // must not become a negative sleep — fall back to exponential backoff.
     const parsed = retryAfterHeader === null ? NaN : Number(retryAfterHeader)

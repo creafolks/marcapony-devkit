@@ -26,6 +26,7 @@ import {
   inlineSharedProblem,
 } from './collections.js'
 import { signInProblems } from './sign-in.js'
+import { eventActionProblems } from './events-actions.js'
 import {
   CONFIG_FILE,
   isManifestV2,
@@ -152,6 +153,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
 
   refuseInvalidCollections(config)
   refuseInvalidSignIn(config)
+  refuseInvalidEventsAndActions(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })
@@ -474,6 +476,16 @@ function refuseInvalidSignIn(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with sign-in:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `events`, `actions` or `actionsPath` is reported before the build too. */
+function refuseInvalidEventsAndActions(config: MarcaponyConfig): void {
+  const problems = eventActionProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with events and actions:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }

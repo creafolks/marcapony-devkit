@@ -249,6 +249,110 @@
         ]
       }
     },
+    "events": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "What the app can say happened. The server emits one with mp.events.emit(name, data) in the SDK, and an automation can start from it.",
+      "items": {
+        "type": "object",
+        "required": ["name", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "fields": {
+            "type": "array",
+            "maxItems": 20,
+            "description": "The values the event's data may carry. Scalars only.",
+            "items": {
+              "type": "object",
+              "required": ["key", "label", "type"],
+              "additionalProperties": false,
+              "properties": {
+                "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "type": { "enum": ["string", "number", "boolean", "date"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "What the app can be asked to do. The platform calls the app's server at actionsPath; actionsHandler in the SDK answers.",
+      "items": {
+        "type": "object",
+        "required": ["name", "label", "description", "effect"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,47}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What the action does. The automation builder and an agent read it."
+          },
+          "effect": {
+            "enum": ["read", "write"],
+            "description": "read changes nothing; write does, and an agent asks before calling it."
+          },
+          "callers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "default": ["automation"],
+            "items": { "enum": ["automation", "agent", "member"] },
+            "description": "Who may call the action."
+          },
+          "permission": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One of the ids under permissions. A person needs it to call the action on a team app."
+          },
+          "input": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["key", "label", "type"],
+              "additionalProperties": false,
+              "properties": {
+                "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "type": { "enum": ["string", "number", "boolean", "date"] },
+                "required": { "type": "boolean" }
+              }
+            }
+          },
+          "output": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": ["key", "label", "type"],
+              "additionalProperties": false,
+              "properties": {
+                "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "type": { "enum": ["string", "number", "boolean", "date"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "actionsPath": {
+      "type": "string",
+      "pattern": "^(?!/_marcapony(/|$))(/[A-Za-z0-9_-]+)+$",
+      "maxLength": 200,
+      "default": "/_actions",
+      "description": "Where the platform sends action calls: POST <actionsPath>/<action>. Plain segments of letters, digits, - and _, without a trailing slash. Not under /_marcapony/."
+    },
     "settings": {
       "type": "array",
       "maxItems": 30,
