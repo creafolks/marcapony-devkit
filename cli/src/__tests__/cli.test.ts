@@ -926,7 +926,10 @@ describe('runDeploy', () => {
         status: 404,
         headers: { 'x-marcapony-app': 'not-found' },
       }),
-      new Response(null, { status: 302, headers: { location: 'https://example.com/_apps/booking/tr/' } }),
+      new Response(null, {
+        status: 302,
+        headers: { location: 'https://example.com/_apps/booking/tr/' },
+      }),
     ]
     let probed = 0
     const { fetch: fetchImpl } = makeFetch(
