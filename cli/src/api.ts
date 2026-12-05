@@ -25,6 +25,14 @@ export interface DeploymentView {
   id: string
   status: 'uploading' | 'live' | 'failed' | 'superseded'
   hostname: string | null
+  /**
+   * The app's canonical public address, or the preview address of an
+   * environment that is not the primary one. Absent on platforms that do not
+   * send it; the address is then built from `hostname`.
+   */
+  url?: string | null
+  /** The app's current slug, which differs from the manifest's after an address change. */
+  appSlug?: string | null
   error: string | null
   createdAt?: string
   /** Things the deploy did not fail on but the owner should fix, such as a required value not set. */
@@ -60,6 +68,7 @@ export interface DeploymentRequest {
   assetsConfig?: Record<string, unknown>
   placement?: 'portal' | 'public'
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
+  reservationInvites?: boolean
   permissions?: Array<{ id: string; label: string; grants: string[] }>
   portal?: { title?: string; icon?: string; sortOrder?: number }
   /** `collections` of a version 1 marcapony.json; version 2 sends it inside `manifest`. */
@@ -85,6 +94,7 @@ export type ValidateRequest = Pick<
   DeploymentRequest,
   | 'placement'
   | 'dataAccess'
+  | 'reservationInvites'
   | 'permissions'
   | 'portal'
   | 'collections'

@@ -73,6 +73,10 @@
     },
     "placement": { "enum": ["portal", "public"] },
     "dataAccess": { "enum": ["account", "visitor", "customer", "team"] },
+    "reservationInvites": {
+      "type": "boolean",
+      "description": "The app is the page a reservation invite link opens: it reads `#invite=<token>` from the address and calls `reservationInvites.get` and `book`."
+    },
     "permissions": {
       "type": "array",
       "items": {
