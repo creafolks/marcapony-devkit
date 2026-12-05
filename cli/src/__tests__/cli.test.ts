@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { main, parseArgs } from '../index'
@@ -905,6 +913,190 @@ describe('runDeploy', () => {
       log: () => {},
     })
     expect('reservationInvites' in JSON.parse(String(plain.calls[0]?.init.body))).toBe(false)
+  })
+
+  it('waits for the app itself when the address is under a path', async () => {
+    scaffold()
+    const probes: Response[] = [
+      new Response('not found', { status: 404 }),
+      new Response(null, { status: 302, headers: { location: 'https://example.com/' } }),
+      new Response('<html></html>', { status: 200 }),
+    ]
+    let probed = 0
+    const { fetch: fetchImpl } = makeFetch(
+      [liveAt('meet.example.com', { url: 'https://example.com/_apps/booking/' })],
+      {
+        'example.com/_apps/booking/': () => {
+          probed++
+          const next = probes.shift()
+          if (!next) throw new Error('no more probes')
+          return next
+        },
+      },
+    )
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(probed).toBe(3)
+    expect(lines).toContain('Live: https://example.com/_apps/booking/')
+    expect(lines.some((line) => line.startsWith('Deployed.'))).toBe(false)
+  })
+
+  it('says the address may take a while when a path address only ever answers 404', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch(
+      [liveAt('meet.example.com', { url: 'https://example.com/_apps/booking/' })],
+      { 'example.com/_apps/booking/': () => new Response('not found', { status: 404 }) },
+    )
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(lines).toContain(
+      'Deployed. The address https://example.com/_apps/booking/ may take a few minutes to start answering.',
+    )
+  })
+
+  it('never waits for a reported address on this machine', async () => {
+    const urls = ['http://localhost:8787/', 'http://127.0.0.1:8787/_apps/a/', 'http://[::1]:8787/']
+    for (const url of urls) {
+      scaffold()
+      const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com', { url })])
+      const lines: string[] = []
+
+      await runDeploy({
+        cwd: dir,
+        cliEnv: 'local',
+        env: {},
+        source: false,
+        fetchImpl,
+        runBuild: () => {},
+        sleep: async () => {
+          throw new Error('should not wait')
+        },
+        log: (m) => lines.push(m),
+        waitForAddress: true,
+      })
+
+      expect(lines).toContain(`Live: ${url}`)
+    }
+  })
+
+  it('falls back to the hostname when the reported address cannot be read', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com', { url: 'not a url' })])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('Live: https://meet.example.com')
+  })
+
+  it('leaves the manifest alone when the deploy failed', async () => {
+    scaffold()
+    const before = readFileSync(join(dir, 'marcapony.json'), 'utf8')
+    const { fetch: fetchImpl } = makeFetch([
+      jsonResponse(
+        {
+          data: {
+            id: 'dep-1',
+            status: 'failed',
+            hostname: null,
+            appSlug: 'renamed-app',
+            error: 'script-upload: bad module',
+          },
+        },
+        201,
+      ),
+    ])
+
+    await expect(
+      runDeploy({
+        cwd: dir,
+        cliEnv: 'local',
+        env: {},
+        source: false,
+        fetchImpl,
+        runBuild: () => {},
+        log: () => {},
+      }),
+    ).rejects.toThrow('script-upload: bad module')
+    expect(readFileSync(join(dir, 'marcapony.json'), 'utf8')).toBe(before)
+  })
+
+  it('still succeeds, with a warning, when the manifest cannot be rewritten', async () => {
+    scaffold()
+    chmodSync(join(dir, 'marcapony.json'), 0o444)
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com', { appSlug: 'renamed-app' })])
+    const lines: string[] = []
+
+    const result = await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(result.status).toBe('live')
+    const warned = lines.some((line) => line.startsWith('Warning: the app is now named'))
+    expect(warned).toBe(true)
+    expect(lines).toContain('Live: https://meet.example.com')
+    expect(JSON.parse(readFileSync(join(dir, 'marcapony.json'), 'utf8')).app).toBe('transfer-app')
+  })
+
+  it('refuses a reservationInvites that is not true or false before building', async () => {
+    for (const value of ['true', 1, null]) {
+      scaffold({ reservationInvites: value })
+      const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')])
+      let built = false
+
+      await expect(
+        runDeploy({
+          cwd: dir,
+          cliEnv: 'local',
+          env: {},
+          source: false,
+          fetchImpl,
+          runBuild: () => {
+            built = true
+          },
+          log: () => {},
+        }),
+      ).rejects.toThrow('"reservationInvites": it must be true or false')
+      expect(built).toBe(false)
+    }
   })
 
   it('refuses reservationInvites on a portal app before building', async () => {

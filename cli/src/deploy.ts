@@ -156,7 +156,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidCollections(config)
   refuseInvalidSignIn(config)
   refuseInvalidEventsAndActions(config)
-  refuseInviteInPortal(config)
+  refuseInvalidReservationInvites(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })
@@ -321,8 +321,15 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   // After an address change the app's slug is no longer the one the manifest
   // names; the next link would rewrite it anyway.
   if (deployment.appSlug && deployment.appSlug !== config.app) {
-    writeConfig(options.cwd, { ...config, app: deployment.appSlug })
-    log(appRenamedLine(config.app, deployment.appSlug))
+    // The deploy has succeeded; a manifest that cannot be written must not undo that.
+    try {
+      writeConfig(options.cwd, { ...config, app: deployment.appSlug })
+      log(appRenamedLine(config.app, deployment.appSlug))
+    } catch (err) {
+      log(
+        `Warning: the app is now named "${deployment.appSlug}" but ${CONFIG_FILE} could not be updated (${err instanceof Error ? err.message : 'write failed'}). Set "app" to "${deployment.appSlug}" yourself.`,
+      )
+    }
   }
 
   const address = liveAddress(deployment)
@@ -363,7 +370,11 @@ function liveAddress(
   deployment: DeploymentView,
 ): { url: string; probe: string; local: boolean } | null {
   const isLocal = (host: string) =>
-    host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1'
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '127.0.0.1' ||
+    host === '[::1]' ||
+    host === '::1'
   let url: string | null = null
   let host = ''
   if (deployment.url) {
@@ -386,7 +397,8 @@ function liveAddress(
  * Polls the address until it answers, for about a minute. Any HTTP answer
  * counts except the platform's own "no site at this address" page and
  * Cloudflare's error for a hostname not routed yet; a DNS or connection
- * failure does not count either. False when it never answered.
+ * failure does not count either. For an address under a path, only a 2xx, 401
+ * or 403 counts (see addressAnswers). False when it never answered.
  */
 export async function waitForAddress(
   url: string,
@@ -412,6 +424,14 @@ async function addressAnswers(url: string, fetchImpl: typeof fetch): Promise<boo
       signal: AbortSignal.timeout(ADDRESS_PROBE_TIMEOUT_MS),
     })
     await response.body?.cancel().catch(() => undefined)
+    // An address under a path (an app mounted under the site) is served by the
+    // site's own host, which already answers before the app's mapping has
+    // propagated: with a plain 404 (no marker header) or a redirect. Only a
+    // real answer from the app counts there: success, or a sign-in refusal.
+    if (new URL(url).pathname !== '/') {
+      const { status } = response
+      return (status >= 200 && status < 300) || status === 401 || status === 403
+    }
     // The platform answers an address it does not know yet with its own 404
     // page, marked with this header, until the new mapping has propagated.
     if (response.headers.get('x-marcapony-site')) return false
@@ -525,9 +545,19 @@ function refuseInvalidEventsAndActions(config: MarcaponyConfig): void {
   )
 }
 
-/** An invite page is opened by someone who is not signed in, so a portal app can never be one. */
-function refuseInviteInPortal(config: MarcaponyConfig): void {
-  if (config.reservationInvites !== true || config.placement !== 'portal') return
+/**
+ * `reservationInvites` is true or false, and an invite page is opened by
+ * someone who is not signed in, so a portal app can never be one.
+ */
+function refuseInvalidReservationInvites(config: MarcaponyConfig): void {
+  const value: unknown = config.reservationInvites
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new CliError(
+      `${CONFIG_FILE} has a problem with "reservationInvites": it must be true or false, not ${JSON.stringify(value)}.`,
+      { code: 'validation_failed' },
+    )
+  }
+  if (value !== true || config.placement !== 'portal') return
   throw new CliError(
     `${CONFIG_FILE} declares "reservationInvites": true on an app with "placement": "portal". An invite page has to be a public app: set "placement": "public" or remove "reservationInvites".`,
     { code: 'validation_failed' },
