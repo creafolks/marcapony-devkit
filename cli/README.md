@@ -482,8 +482,9 @@ business cannot choose the app as the invite page, even when its key holds the
 fragment (`https://<app address>/#invite=<token>`): the app reads it in the
 browser, passes it to its server, and the server calls
 `mp.reservationInvites.get(token)` and `mp.reservationInvites.book(...)` (see
-the SDK README). A deploy that omits the field leaves the stored declaration
-alone.
+the SDK README). The declaration belongs to the deployed version, so every
+deploy must carry `"reservationInvites": true`; a deploy that leaves it out
+turns the invite page off.
 
 ### Events and actions
 

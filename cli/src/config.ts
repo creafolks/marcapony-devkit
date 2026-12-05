@@ -58,8 +58,9 @@ export interface MarcaponyConfig {
    * The app is the page a reservation invite link opens: it reads the token
    * from the address fragment (`#invite=<token>`) and calls
    * `reservationInvites.get` and `book`. Without this, an app that holds the
-   * invite permission is not offered as an invite link app. Omitted leaves the
-   * stored declaration alone.
+   * invite permission is not offered as an invite link app. The declaration
+   * belongs to the deployed version: every deploy must carry it, and a deploy
+   * that leaves it out turns the invite page off.
    */
   reservationInvites?: boolean
   /**
