@@ -762,6 +762,182 @@ describe('runDeploy', () => {
     expect(lines).not.toContain(TEST_MODE_NOTICE)
   })
 
+  it('prints the address the platform reports and waits for that address', async () => {
+    scaffold()
+    let probed = 0
+    const { fetch: fetchImpl } = makeFetch(
+      [liveAt('meet.example.com', { url: 'https://example.com/_apps/booking/' })],
+      {
+        'example.com/_apps/booking/': () => {
+          probed++
+          return new Response('ok', { status: 200 })
+        },
+      },
+    )
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      sleep: async () => {},
+      log: (m) => lines.push(m),
+      waitForAddress: true,
+    })
+
+    expect(probed).toBe(1)
+    expect(lines).toContain('Live: https://example.com/_apps/booking/')
+    expect(lines).not.toContain('Live: https://meet.example.com')
+  })
+
+  it('prints the reported address when there is no hostname', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt(null as unknown as string, { url: 'https://example.com/_apps/booking/' }),
+    ])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('Live: https://example.com/_apps/booking/')
+  })
+
+  it('rewrites the manifest app from the reported slug and says so like link does', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt('meet.example.com', { appSlug: 'renamed-app', url: 'https://meet.example.com/' }),
+    ])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    const written = JSON.parse(readFileSync(join(dir, 'marcapony.json'), 'utf8'))
+    expect(written.app).toBe('renamed-app')
+    expect(written.build).toBe('echo build')
+    expect(lines).toContain('  marcapony.json "app" updated from "transfer-app" to "renamed-app"')
+    expect(lines).toContain('Live: https://meet.example.com/')
+  })
+
+  it('leaves the manifest alone when the reported slug matches or is absent', async () => {
+    scaffold()
+    const before = readFileSync(join(dir, 'marcapony.json'), 'utf8')
+    const same = makeFetch([liveAt('meet.example.com', { appSlug: 'transfer-app' })])
+    const lines: string[] = []
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl: same.fetch,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+    const absent = makeFetch([liveAt('meet.example.com')])
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl: absent.fetch,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(readFileSync(join(dir, 'marcapony.json'), 'utf8')).toBe(before)
+    expect(lines.some((line) => line.includes('"app" updated'))).toBe(false)
+  })
+
+  it('sends reservationInvites with the declarations, and nothing when it is not set', async () => {
+    scaffold({ reservationInvites: true })
+    const first = makeFetch([liveAt('meet.example.com')])
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl: first.fetch,
+      runBuild: () => {},
+      log: () => {},
+    })
+    expect(JSON.parse(String(first.calls[0]?.init.body)).reservationInvites).toBe(true)
+
+    scaffold({ reservationInvites: false })
+    const off = makeFetch([liveAt('meet.example.com')])
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl: off.fetch,
+      runBuild: () => {},
+      log: () => {},
+    })
+    expect(JSON.parse(String(off.calls[0]?.init.body)).reservationInvites).toBe(false)
+
+    scaffold()
+    const plain = makeFetch([liveAt('meet.example.com')])
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl: plain.fetch,
+      runBuild: () => {},
+      log: () => {},
+    })
+    expect('reservationInvites' in JSON.parse(String(plain.calls[0]?.init.body))).toBe(false)
+  })
+
+  it('sends reservationInvites inside a version 2 manifest', async () => {
+    mkdirSync(join(dir, 'dist', 'server'), { recursive: true })
+    mkdirSync(join(dir, 'dist', 'client'), { recursive: true })
+    writeFileSync(join(dir, 'dist', 'server', 'index.js'), 'export default {}')
+    writeFileSync(join(dir, 'dist', 'client', 'index.html'), '<html></html>')
+    writeFileSync(join(dir, '.env.local'), 'MARCAPONY_API_KEY=mpk_secret\n')
+    writeFileSync(
+      join(dir, 'marcapony.json'),
+      JSON.stringify({
+        manifest: 2,
+        app: 'transfer-app',
+        build: 'echo build',
+        runtime: '2026-10',
+        reservationInvites: true,
+      }),
+    )
+    const { fetch: fetchImpl, calls } = makeFetch([liveAt('meet.example.com')])
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: () => {},
+    })
+
+    expect(JSON.parse(String(calls[0]?.init.body)).manifest.reservationInvites).toBe(true)
+  })
+
   it('refuses to deploy without a linked project', async () => {
     await expect(
       runDeploy({ cwd: dir, env: {}, runBuild: () => {}, log: () => {} }),
@@ -790,6 +966,13 @@ describe('renderAgents', () => {
     expect(md).toContain('- Returns: `Reservation')
     expect(md).toContain('double-book')
     expect(md).toContain('npx marcapony app deploy')
+  })
+
+  it('explains the invite page declaration and the fragment contract', () => {
+    const md = renderAgents({ appName: 'x', capabilities: [] })
+    expect(md).toContain('"reservationInvites": true')
+    expect(md).toContain('#invite=<token>')
+    expect(md).toContain('mp.reservationInvites.get(token)')
   })
 
   it('notes the plugin requirement when present', () => {

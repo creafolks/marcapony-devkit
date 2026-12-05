@@ -55,6 +55,14 @@ export interface MarcaponyConfig {
    */
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
   /**
+   * The app is the page a reservation invite link opens: it reads the token
+   * from the address fragment (`#invite=<token>`) and calls
+   * `reservationInvites.get` and `book`. Without this, an app that holds the
+   * invite permission is not offered as an invite link app. Omitted leaves the
+   * stored declaration alone.
+   */
+  reservationInvites?: boolean
+  /**
    * The permissions the app offers; the owner picks who gets which in the
    * dashboard. `grants` names platform permissions (customer apps:
    * `reservations.own.read`, `reservations.own.create`, `reservations.own.cancel`,
@@ -113,6 +121,11 @@ export interface MarcaponyConfig {
 }
 
 export const CONFIG_FILE = 'marcapony.json'
+
+/** What `link` and `deploy` print after they rewrite the manifest's `app`. */
+export function appRenamedLine(from: string, to: string): string {
+  return `  ${CONFIG_FILE} "app" updated from "${from}" to "${to}"`
+}
 /** Where `link` writes the key for a version 2 project. */
 export const ENV_FILE = '.env.local'
 /** Where version 1 projects keep it; still read as a fallback. */

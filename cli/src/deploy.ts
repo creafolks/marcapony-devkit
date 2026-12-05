@@ -29,11 +29,13 @@ import { signInProblems } from './sign-in.js'
 import { eventActionProblems } from './events-actions.js'
 import {
   CONFIG_FILE,
+  appRenamedLine,
   isManifestV2,
   publicDirOf,
   readConfig,
   resolveApiRoot,
   serverPathOf,
+  writeConfig,
   type MarcaponyConfig,
 } from './config.js'
 import { resolveDeployKey } from './credentials.js'
@@ -315,21 +317,23 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     )
   }
 
-  // Local dev is served over plain http (wrangler dev has no TLS); a
-  // platform-issued hostname is always https. Match localhost / 127.0.0.1 as
-  // the actual host (minus any port), not as a substring of a real hostname.
-  if (deployment.hostname) {
-    const host = deployment.hostname.replace(/:\d+$/, '')
-    const local = host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1'
-    const url = `${local ? 'http' : 'https'}://${deployment.hostname}`
+  // After an address change the app's slug is no longer the one the manifest
+  // names; the next link would rewrite it anyway.
+  if (deployment.appSlug && deployment.appSlug !== config.app) {
+    writeConfig(options.cwd, { ...config, app: deployment.appSlug })
+    log(appRenamedLine(config.app, deployment.appSlug))
+  }
+
+  const address = liveAddress(deployment)
+  if (address) {
     const answering =
-      local ||
+      address.local ||
       !options.waitForAddress ||
-      (await waitForAddress(`${url}/`, options.fetchImpl ?? globalThis.fetch, sleep))
+      (await waitForAddress(address.probe, options.fetchImpl ?? globalThis.fetch, sleep))
     log(
       answering
-        ? `Live: ${url}`
-        : `Deployed. The address ${url} may take a few minutes to start answering.`,
+        ? `Live: ${address.url}`
+        : `Deployed. The address ${address.url} may take a few minutes to start answering.`,
     )
   } else {
     log(`Live (deployment ${deployment.id})`)
@@ -345,6 +349,36 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     forced: force,
     notices,
   }
+}
+
+/**
+ * The address to print and wait for: the platform's `url` when it sends one,
+ * else built from `hostname`. Local dev is served over plain http (wrangler dev
+ * has no TLS); a platform-issued hostname is always https. localhost and
+ * 127.0.0.1 are matched as the actual host (minus any port), not as a substring
+ * of a real hostname.
+ */
+function liveAddress(
+  deployment: DeploymentView,
+): { url: string; probe: string; local: boolean } | null {
+  const isLocal = (host: string) =>
+    host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1'
+  let url: string | null = null
+  let host = ''
+  if (deployment.url) {
+    try {
+      host = new URL(deployment.url).hostname
+      url = deployment.url
+    } catch {
+      url = null
+    }
+  }
+  if (!url && deployment.hostname) {
+    host = deployment.hostname.replace(/:\d+$/, '')
+    url = `${isLocal(host) ? 'http' : 'https'}://${deployment.hostname}`
+  }
+  if (!url) return null
+  return { url, probe: url.endsWith('/') ? url : `${url}/`, local: isLocal(host) }
 }
 
 /**
@@ -507,10 +541,16 @@ function manifestOf(config: MarcaponyConfig): Record<string, unknown> {
 
 function declarationsOf(
   config: MarcaponyConfig,
-): Pick<DeploymentRequest, 'placement' | 'dataAccess' | 'permissions' | 'portal' | 'collections'> {
+): Pick<
+  DeploymentRequest,
+  'placement' | 'dataAccess' | 'reservationInvites' | 'permissions' | 'portal' | 'collections'
+> {
   return {
     ...(config.placement ? { placement: config.placement } : {}),
     ...(config.dataAccess ? { dataAccess: config.dataAccess } : {}),
+    ...(typeof config.reservationInvites === 'boolean'
+      ? { reservationInvites: config.reservationInvites }
+      : {}),
     ...(config.permissions
       ? { permissions: config.permissions.map((p) => ({ ...p, grants: p.grants ?? [] })) }
       : {}),
