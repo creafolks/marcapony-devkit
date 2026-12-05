@@ -417,7 +417,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `env`                | no       | Settings and secrets the app needs: `{ "NAME": { "secret", "required", "description" } }` |
 | `placement`          | no       | `portal` (behind the customer portal login) or `public`                         |
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
-| `reservationInvites` | no       | `true` when the app is the page a reservation invite link opens; see "Reservation invite pages" |
+| `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
 | `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
 | `signIn`             | no       | Portal apps: `required` (default) or `optional`; see below                      |
@@ -475,7 +475,8 @@ A mistake in these fields stops `marcapony app deploy` before the build.
 ### Reservation invite pages
 
 An app that owns the page a reservation invite link opens declares it with
-`"reservationInvites": true`. The deploy sends the declaration; without it the
+`"reservationInvites": true`. Only public apps can be invite pages (a deploy
+with `"placement": "portal"` and this field is refused before the build). The deploy sends the declaration; without it the
 business cannot choose the app as the invite page, even when its key holds the
 `reservation-invites:use` permission. The invite token arrives in the address
 fragment (`https://<app address>/#invite=<token>`): the app reads it in the

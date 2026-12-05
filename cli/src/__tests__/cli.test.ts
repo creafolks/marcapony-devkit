@@ -907,6 +907,27 @@ describe('runDeploy', () => {
     expect('reservationInvites' in JSON.parse(String(plain.calls[0]?.init.body))).toBe(false)
   })
 
+  it('refuses reservationInvites on a portal app before building', async () => {
+    scaffold({ reservationInvites: true, placement: 'portal' })
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')])
+    let built = false
+
+    await expect(
+      runDeploy({
+        cwd: dir,
+        cliEnv: 'local',
+        env: {},
+        source: false,
+        fetchImpl,
+        runBuild: () => {
+          built = true
+        },
+        log: () => {},
+      }),
+    ).rejects.toThrow('invite page has to be a public app')
+    expect(built).toBe(false)
+  })
+
   it('sends reservationInvites inside a version 2 manifest', async () => {
     mkdirSync(join(dir, 'dist', 'server'), { recursive: true })
     mkdirSync(join(dir, 'dist', 'client'), { recursive: true })

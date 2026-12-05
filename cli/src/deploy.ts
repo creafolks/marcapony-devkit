@@ -156,6 +156,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidCollections(config)
   refuseInvalidSignIn(config)
   refuseInvalidEventsAndActions(config)
+  refuseInviteInPortal(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })
@@ -520,6 +521,15 @@ function refuseInvalidEventsAndActions(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with events and actions:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** An invite page is opened by someone who is not signed in, so a portal app can never be one. */
+function refuseInviteInPortal(config: MarcaponyConfig): void {
+  if (config.reservationInvites !== true || config.placement !== 'portal') return
+  throw new CliError(
+    `${CONFIG_FILE} declares "reservationInvites": true on an app with "placement": "portal". An invite page has to be a public app: set "placement": "public" or remove "reservationInvites".`,
     { code: 'validation_failed' },
   )
 }
