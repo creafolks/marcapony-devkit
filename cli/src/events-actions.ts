@@ -204,17 +204,26 @@ function callerProblems(callers: unknown, at: string): string[] {
   return problems
 }
 
-function permissionProblems(permission: unknown, at: string, declared: unknown): string[] {
+function permissionProblems(
+  action: Record<string, unknown>,
+  at: string,
+  declared: unknown,
+): string[] {
+  const permission = action.permission
   if (permission === undefined) return []
   if (typeof permission !== 'string' || permission.length === 0) {
     return [`${at}.permission must be the id of one of the app's permissions`]
   }
-  // Only a list the file states can be checked here; the platform checks the rest.
-  if (!Array.isArray(declared)) return []
-  const ids = declared.map((entry: unknown) => (isObject(entry) ? entry.id : undefined))
-  return ids.includes(permission)
-    ? []
-    : [`${at}.permission "${permission}" is not an id under permissions`]
+  // A `permissions` that is not a list is a problem of its own, reported on deploy.
+  if (declared !== undefined && !Array.isArray(declared)) return []
+  // A file without `permissions` declares none, so no id can be named.
+  const entries: unknown[] = Array.isArray(declared) ? declared : []
+  const ids = entries.map((entry) => (isObject(entry) ? entry.id : undefined))
+  if (ids.includes(permission)) return []
+  const name = typeof action.name === 'string' ? `action "${action.name}"` : 'the action'
+  return [
+    `${at}.permission: ${name} names the permission "${permission}", which is not an id under permissions; declare it there or remove it from the action`,
+  ]
 }
 
 function actionProblems(actions: unknown, declaredPermissions: unknown): string[] {
@@ -239,7 +248,7 @@ function actionProblems(actions: unknown, declaredPermissions: unknown): string[
       problems.push(`${at}.effect must be "read" or "write"`)
     }
     problems.push(...callerProblems(action.callers, at))
-    problems.push(...permissionProblems(action.permission, at, declaredPermissions))
+    problems.push(...permissionProblems(action, at, declaredPermissions))
     problems.push(...fieldProblems(action.input, `${at}.input`, true))
     problems.push(...fieldProblems(action.output, `${at}.output`, false))
   })

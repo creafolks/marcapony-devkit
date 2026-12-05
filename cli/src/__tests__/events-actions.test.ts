@@ -92,15 +92,59 @@ describe('eventActionProblems', () => {
       'actions[0].effect must be "read" or "write"',
       'actions[0].callers: "customer" is reserved and not available yet',
       'actions[0].callers must list only automation, agent, member',
-      'actions[0].permission "points.manage" is not an id under permissions',
+      'actions[0].permission: action "add_points" names the permission "points.manage", which is not an id under permissions; declare it there or remove it from the action',
       'actionsPath may not be under /_marcapony/, which belongs to the platform',
     ])
   })
 
-  it('leaves a permission to the platform when the file states no permissions', () => {
+  it('refuses a permission the file does not declare, naming the action', () => {
+    const problem =
+      'actions[0].permission: action "add_points" names the permission "points.manage", which is not an id under permissions; declare it there or remove it from the action'
+    const actions = [{ ...ADD_POINTS, permission: 'points.manage' }]
+    expect(eventActionProblems({ manifest: 2, actions })).toEqual([problem])
+    expect(eventActionProblems({ manifest: 2, permissions: [], actions })).toEqual([problem])
     expect(
       eventActionProblems({
         manifest: 2,
+        permissions: [{ id: 'points.read', label: 'Read points' }],
+        actions,
+      }),
+    ).toEqual([problem])
+  })
+
+  it('accepts a permission the file declares', () => {
+    expect(
+      eventActionProblems({
+        manifest: 2,
+        permissions: [
+          { id: 'points.read', label: 'Read points' },
+          { id: 'points.manage', label: 'Manage points' },
+        ],
+        actions: [{ ...ADD_POINTS, permission: 'points.manage' }],
+      }),
+    ).toEqual([])
+  })
+
+  it('reports an undeclared permission for the action that names it', () => {
+    expect(
+      eventActionProblems({
+        manifest: 2,
+        permissions: [{ id: 'points.read', label: 'Read points' }],
+        actions: [
+          { ...ADD_POINTS, permission: 'points.read' },
+          { ...ADD_POINTS, name: 'reset_points', permission: 'points.reset' },
+        ],
+      }),
+    ).toEqual([
+      'actions[1].permission: action "reset_points" names the permission "points.reset", which is not an id under permissions; declare it there or remove it from the action',
+    ])
+  })
+
+  it('leaves a permissions field that is not a list to the platform', () => {
+    expect(
+      eventActionProblems({
+        manifest: 2,
+        permissions: 'points.manage',
         actions: [{ ...ADD_POINTS, permission: 'points.manage' }],
       }),
     ).toEqual([])
@@ -196,6 +240,29 @@ describe('deploying events and actions', () => {
     expect(failure).toBeInstanceOf(CliError)
     expect((failure as CliError).message).toContain('with events and actions')
     expect((failure as CliError).message).toContain('"public" is reserved')
+    expect(built).toBe(false)
+    expect(posts).toHaveLength(0)
+  })
+
+  it('stops before the build when an action names an undeclared permission', async () => {
+    project({ actions: [{ ...ADD_POINTS, permission: 'points.manage' }] })
+    const { posts, fetchImpl } = recorder()
+    let built = false
+    const failure = await runDeployDetailed({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {
+        built = true
+      },
+      log: () => {},
+    }).catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(CliError)
+    expect((failure as CliError).message).toContain(
+      'action "add_points" names the permission "points.manage"',
+    )
     expect(built).toBe(false)
     expect(posts).toHaveLength(0)
   })
