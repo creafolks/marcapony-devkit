@@ -2107,6 +2107,139 @@
         }
       },
       "ok": false
+    },
+    {
+      "case": "an action that names the events it may emit",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "spun",
+            "label": "Spun"
+          }
+        ],
+        "actions": [
+          {
+            "name": "spin",
+            "label": "Spin",
+            "description": "Spins the wheel.",
+            "effect": "write",
+            "emits": [
+              "prize_won",
+              "spun"
+            ]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an action that may emit an event the app does not declare",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "spun",
+            "label": "Spun"
+          }
+        ],
+        "actions": [
+          {
+            "name": "spin",
+            "label": "Spin",
+            "description": "Spins the wheel.",
+            "effect": "write",
+            "emits": [
+              "jackpot"
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an emits list that names one event twice",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "spun",
+            "label": "Spun"
+          }
+        ],
+        "actions": [
+          {
+            "name": "spin",
+            "label": "Spin",
+            "description": "Spins the wheel.",
+            "effect": "write",
+            "emits": [
+              "prize_won",
+              "prize_won"
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "an empty emits list",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "spun",
+            "label": "Spun"
+          }
+        ],
+        "actions": [
+          {
+            "name": "spin",
+            "label": "Spin",
+            "description": "Spins the wheel.",
+            "effect": "write",
+            "emits": []
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "emits that is not a list",
+      "manifest": {
+        "events": [
+          {
+            "name": "prize_won",
+            "label": "Prize won"
+          },
+          {
+            "name": "spun",
+            "label": "Spun"
+          }
+        ],
+        "actions": [
+          {
+            "name": "spin",
+            "label": "Spin",
+            "description": "Spins the wheel.",
+            "effect": "write",
+            "emits": "prize_won"
+          }
+        ]
+      },
+      "ok": false
     }
   ]
 }
