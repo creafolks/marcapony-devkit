@@ -12,7 +12,8 @@ minor release may contain breaking changes; each one is listed below.
   back with every request, next to the chain depth. An event emitted while
   handling the call is then linked to the action that caused it, and the
   owner's account map shows which action emits which event. Emits made with
-  another client, or after the handler has answered, carry no id. A header
+  another client carry no id; emits through `ctx.mp` carry it even after the
+  handler has answered (for example in `waitUntil`). A header
   that is not a lowercase UUID is not forwarded. `CALL_HEADER` is exported.
 
 ## [0.20.0] - 2026-12-05

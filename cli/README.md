@@ -527,7 +527,9 @@ that is not live yet; until then a deploy that declares them is refused.
   needs it to call the action.
 - `emits`: optional, the names of the app's own events (under `events`) that
   the action may emit while it runs. The owner's account map shows the link as
-  "may emit" until an emit made inside the action is seen.
+  "may emit" until an emit made inside the action is seen. Needs a platform
+  release that is not live yet: until it is, a manifest with `emits` passes
+  `marcapony` checks but is refused at deploy.
 - `actionsPath`: where the platform sends the calls, as
   `POST <actionsPath>/<action>`. Plain segments of letters, digits, `-` and
   `_`, without a trailing slash, and not under `/_marcapony/`. List it

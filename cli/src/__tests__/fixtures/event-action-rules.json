@@ -2127,10 +2127,7 @@
             "label": "Spin",
             "description": "Spins the wheel.",
             "effect": "write",
-            "emits": [
-              "prize_won",
-              "spun"
-            ]
+            "emits": ["prize_won", "spun"]
           }
         ]
       },
@@ -2155,9 +2152,7 @@
             "label": "Spin",
             "description": "Spins the wheel.",
             "effect": "write",
-            "emits": [
-              "jackpot"
-            ]
+            "emits": ["jackpot"]
           }
         ]
       },
@@ -2182,10 +2177,7 @@
             "label": "Spin",
             "description": "Spins the wheel.",
             "effect": "write",
-            "emits": [
-              "prize_won",
-              "prize_won"
-            ]
+            "emits": ["prize_won", "prize_won"]
           }
         ]
       },

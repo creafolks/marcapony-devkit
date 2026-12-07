@@ -800,8 +800,10 @@ app.all('/_actions/*', (c) => {
   the handler emits is known to be caused by this call and an event and an
   action cannot keep triggering each other without end. It also sends the
   call's id (`x-marcapony-call`), so the owner's account map shows which of
-  your actions emits which event. Emits made with another client, or after the
-  handler has answered (for example in `waitUntil`), carry neither.
+  your actions emits which event. Emits made with another client carry
+  neither. Emits through `ctx.mp` keep both headers even after the handler has
+  answered (for example in `waitUntil`), so they still count as caused by the
+  call.
 - **Answer.** Return the action's declared `output` values, or nothing. The
   handler answers `200 { output }`. Throw an `ActionError(code, message,
   status?)` to refuse. A failed platform call the handler did not catch (a
