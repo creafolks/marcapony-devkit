@@ -4,6 +4,17 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.21.0] - 2026-12-07
+
+### Added
+
+- `actionsHandler`: `ctx.mp` sends the action call's id (`x-marcapony-call`)
+  back with every request, next to the chain depth. An event emitted while
+  handling the call is then linked to the action that caused it, and the
+  owner's account map shows which action emits which event. Emits made with
+  another client, or after the handler has answered, carry no id. A header
+  that is not a lowercase UUID is not forwarded. `CALL_HEADER` is exported.
+
 ## [0.20.0] - 2026-12-05
 
 Both additions need a platform release that is not live yet. Until it is,
