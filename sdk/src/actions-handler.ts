@@ -10,11 +10,18 @@ export const ACTION_HEADER = 'x-marcapony-action'
  * that keep causing each other.
  */
 export const CHAIN_HEADER = 'x-marcapony-chain'
+/**
+ * The id of this action call. The handler's `ctx.mp` sends it back too, so an
+ * event emitted while handling the call names the action that caused it, and
+ * the owner's account map can show which action emits which event.
+ */
+export const CALL_HEADER = 'x-marcapony-call'
 
 const DEFAULT_BASE_PATH = '/_actions'
 const MAX_BODY_BYTES = 64 * 1024
 const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/
 const CHAIN_DEPTH = /^\d{1,4}$/
+const CALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const CALLERS = ['automation', 'agent', 'member'] as const
 
 /** Who asked for the action: an automation step, the owner's agent, or a team member directly. */
@@ -277,15 +284,16 @@ export function actionsHandler(
     }
 
     const chain = request.headers.get(CHAIN_HEADER)
+    const callId = request.headers.get(CALL_HEADER)
     const context = isObject(body.context) ? body.context : {}
     const ctx: ActionContext = {
       action,
       caller,
       member,
-      mp: clientWithHeaders(
-        parts,
-        chain && CHAIN_DEPTH.test(chain) ? { [CHAIN_HEADER]: chain } : {},
-      ),
+      mp: clientWithHeaders(parts, {
+        ...(chain && CHAIN_DEPTH.test(chain) ? { [CHAIN_HEADER]: chain } : {}),
+        ...(callId && CALL_ID.test(callId) ? { [CALL_HEADER]: callId } : {}),
+      }),
       automationId: typeof context.automationId === 'string' ? context.automationId : null,
       runId: typeof context.runId === 'string' ? context.runId : null,
       request,

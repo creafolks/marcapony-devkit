@@ -66,6 +66,8 @@ export interface ActionDeclaration {
   permission?: string
   input?: InputFieldDeclaration[]
   output?: FieldDeclaration[]
+  /** Events of this app the action may emit; the owner's account map shows the link. */
+  emits?: string[]
 }
 
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
@@ -86,6 +88,7 @@ const ACTION_KEYS = [
   'permission',
   'input',
   'output',
+  'emits',
 ]
 const FIELD_KEYS = ['key', 'label', 'type']
 const INPUT_FIELD_KEYS = [...FIELD_KEYS, 'required']
@@ -226,7 +229,38 @@ function permissionProblems(
   ]
 }
 
-function actionProblems(actions: unknown, declaredPermissions: unknown): string[] {
+function emitsProblems(emits: unknown, at: string, events: unknown): string[] {
+  if (emits === undefined) return []
+  if (!Array.isArray(emits) || emits.length === 0) {
+    return [`${at}.emits must be a list of one or more of the app's event names`]
+  }
+  const declared = new Set(
+    Array.isArray(events)
+      ? events.flatMap((event: unknown) =>
+          isObject(event) && typeof event.name === 'string' ? [event.name] : [],
+        )
+      : [],
+  )
+  const problems: string[] = []
+  const seen = new Set<string>()
+  for (const name of emits) {
+    if (typeof name !== 'string' || !declared.has(name)) {
+      problems.push(
+        `${at}.emits names "${String(name)}", which is not one of the events under events; declare it there or remove it`,
+      )
+    } else if (seen.has(name)) {
+      problems.push(`${at}.emits lists "${name}" twice`)
+    }
+    if (typeof name === 'string') seen.add(name)
+  }
+  return problems
+}
+
+function actionProblems(
+  actions: unknown,
+  declaredPermissions: unknown,
+  declaredEvents?: unknown,
+): string[] {
   if (actions === undefined) return []
   if (!Array.isArray(actions)) return ['actions must be a list']
   const problems: string[] = []
@@ -251,6 +285,7 @@ function actionProblems(actions: unknown, declaredPermissions: unknown): string[
     problems.push(...permissionProblems(action, at, declaredPermissions))
     problems.push(...fieldProblems(action.input, `${at}.input`, true))
     problems.push(...fieldProblems(action.output, `${at}.output`, false))
+    problems.push(...emitsProblems(action.emits, at, declaredEvents))
   })
   return problems
 }
@@ -291,7 +326,7 @@ export function eventActionProblems(config: {
   }
   return [
     ...eventProblems(config.events),
-    ...actionProblems(config.actions, config.permissions),
+    ...actionProblems(config.actions, config.permissions, config.events),
     ...actionsPathProblems(config.actionsPath),
   ]
 }
