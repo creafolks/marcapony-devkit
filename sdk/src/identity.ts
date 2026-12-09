@@ -27,6 +27,12 @@ export interface Identity {
    * app should show a banner rather than pretend the change was saved.
    */
   preview: boolean
+  /**
+   * Where the person is using the app: `dashboard` for a team member inside the
+   * Marcapony dashboard, `portal` for everyone else. Display only, like the rest
+   * of the identity.
+   */
+  surface: 'dashboard' | 'portal'
 }
 
 interface Jwk {
@@ -198,6 +204,7 @@ export function createIdentityVerifier(options: IdentityVerifierOptions) {
         permissions,
         can: (permission: string) => permissions.includes(permission),
         preview: claims.prv === true,
+        surface: claims.src === 'dashboard' ? 'dashboard' : 'portal',
       }
     } catch {
       return null

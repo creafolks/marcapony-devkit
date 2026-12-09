@@ -92,6 +92,19 @@ describe('identity()', () => {
     expect(member).toMatchObject({ kind: 'member', preview: false })
   })
 
+  it("reports the surface: 'dashboard' only for the dashboard claim, 'portal' otherwise", async () => {
+    const pair = await keyPair()
+    const mp = await clientFor(pair)
+    const plain = await mp.identity(requestWith(await sign(pair, claims({ kind: 'member' }))))
+    expect(plain?.surface).toBe('portal')
+    const dashboard = await mp.identity(
+      requestWith(await sign(pair, claims({ kind: 'member', src: 'dashboard' }))),
+    )
+    expect(dashboard?.surface).toBe('dashboard')
+    const other = await mp.identity(requestWith(await sign(pair, claims({ src: 'elsewhere' }))))
+    expect(other?.surface).toBe('portal')
+  })
+
   it('returns null for no header, a forged signature, another app, or an expired token', async () => {
     const pair = await keyPair()
     const mp = await clientFor(pair)
