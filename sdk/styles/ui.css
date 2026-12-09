@@ -1,0 +1,414 @@
+/*
+ * Marcapony UI kit for apps shown inside the Marcapony dashboard.
+ *
+ * Plain CSS, no build step and no framework: import it from any app.
+ *
+ *   import 'marcapony-sdk/ui.css'
+ *
+ * Colours are theme tokens in the dashboard's `r g b` triplet format, read as
+ * `rgb(var(--token))`. The defaults below match the dashboard; when the app
+ * runs inside it, `connectHost().applyTheme()` (from `marcapony-sdk/host`)
+ * replaces them with the live values and toggles the `dark` class on the root
+ * element, so the app follows the person's light or dark choice.
+ *
+ * Everything sits in the `mp-kit` cascade layer, so any unlayered rule of your
+ * own wins over it.
+ */
+
+@layer mp-kit {
+  :root {
+    --background: 255 255 255;
+    --foreground: 10 10 10;
+    --card: 255 255 255;
+    --card-foreground: 10 10 10;
+    --popover: 255 255 255;
+    --popover-foreground: 10 10 10;
+    --primary: 126 34 206;
+    --primary-foreground: 250 250 250;
+    --secondary: 245 245 245;
+    --secondary-foreground: 23 23 23;
+    --muted: 245 245 245;
+    --muted-foreground: 115 115 115;
+    --accent: 245 245 245;
+    --accent-foreground: 126 34 206;
+    --destructive: 239 68 68;
+    --destructive-foreground: 250 250 250;
+    --success: 5 150 105;
+    --warning: 217 119 6;
+    --border: 229 229 229;
+    --input: 229 229 229;
+    --ring: 10 10 10;
+    --chart-1: 239 68 68;
+    --chart-2: 16 185 129;
+    --chart-3: 59 130 246;
+    --chart-4: 245 158 11;
+    --chart-5: 139 92 246;
+    --radius: 0.5rem;
+    --font-sans:
+      ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+      sans-serif;
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 18 18 18;
+    --foreground: 237 237 237;
+    --card: 25 25 25;
+    --card-foreground: 237 237 237;
+    --popover: 25 25 25;
+    --popover-foreground: 237 237 237;
+    --primary: 147 51 234;
+    --primary-text: 192 150 255;
+    --primary-foreground: 250 250 250;
+    --secondary: 36 36 36;
+    --secondary-foreground: 229 229 229;
+    --muted: 36 36 36;
+    --muted-foreground: 163 163 163;
+    --accent: 36 36 36;
+    --accent-foreground: 200 161 255;
+    --destructive: 220 38 38;
+    --destructive-foreground: 250 250 250;
+    --success: 52 211 153;
+    --warning: 251 191 36;
+    --border: 48 48 48;
+    --input: 48 48 48;
+    --ring: 147 51 234;
+    --chart-1: 99 120 255;
+    --chart-2: 16 185 129;
+    --chart-3: 245 158 11;
+    --chart-4: 157 110 255;
+    --chart-5: 236 72 153;
+    color-scheme: dark;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: rgb(var(--background));
+    color: rgb(var(--foreground));
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * A page: its heading and its content, left-aligned and at most 56rem wide.
+   * No card around the screen.
+   */
+  .mp-page {
+    max-width: 56rem;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .mp-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.75rem;
+  }
+
+  .mp-section-title {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+
+  .mp-muted {
+    color: rgb(var(--muted-foreground));
+  }
+
+  .mp-link {
+    color: rgb(var(--primary-text, var(--primary)));
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mp-link:hover {
+    text-decoration: underline;
+  }
+
+  /* A selected item is primary text and semibold, nothing else. */
+  .mp-selected,
+  [aria-selected='true'] {
+    color: rgb(var(--primary-text, var(--primary)));
+    font-weight: 600;
+  }
+
+  :where(.mp-btn, .mp-input, .mp-select, .mp-textarea, .mp-link):focus-visible {
+    outline: 1px solid rgb(var(--ring));
+    outline-offset: 1px;
+  }
+
+  .mp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0 1rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+
+  .mp-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .mp-btn--primary {
+    background: rgb(var(--primary));
+    color: rgb(var(--primary-foreground));
+  }
+
+  .mp-btn--primary:hover {
+    background: rgb(var(--primary) / 0.9);
+  }
+
+  .mp-btn--outline {
+    border-color: rgb(var(--input));
+    background: rgb(var(--background));
+  }
+
+  .mp-btn--outline:hover,
+  .mp-btn--ghost:hover {
+    background: rgb(var(--accent));
+    color: rgb(var(--accent-foreground));
+  }
+
+  .mp-btn--destructive {
+    background: rgb(var(--destructive));
+    color: rgb(var(--destructive-foreground));
+  }
+
+  .mp-btn--destructive:hover {
+    background: rgb(var(--destructive) / 0.9);
+  }
+
+  /* Pills act, rounded-md controls hold values. */
+  .mp-input,
+  .mp-select,
+  .mp-textarea {
+    display: block;
+    width: 100%;
+    height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid rgb(var(--input));
+    border-radius: calc(var(--radius) - 2px);
+    background: rgb(var(--background));
+    color: inherit;
+    font: inherit;
+  }
+
+  .mp-textarea {
+    height: auto;
+    min-height: 5rem;
+    padding: 0.5rem 0.75rem;
+    resize: vertical;
+  }
+
+  .mp-input::placeholder,
+  .mp-textarea::placeholder {
+    color: rgb(var(--muted-foreground));
+  }
+
+  .mp-input:focus,
+  .mp-select:focus,
+  .mp-textarea:focus {
+    outline: none;
+    border-color: rgb(var(--foreground) / 0.5);
+    box-shadow: 0 0 0 3px rgb(var(--foreground) / 0.08);
+  }
+
+  .mp-input:disabled,
+  .mp-select:disabled,
+  .mp-textarea:disabled {
+    opacity: 0.5;
+  }
+
+  .mp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .mp-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  /* One border per group: a framed list whose rows are separated by hairlines. */
+  .mp-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid rgb(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .mp-list > * {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 1rem;
+  }
+
+  .mp-list > * + * {
+    border-top: 1px solid rgb(var(--border) / 0.4);
+  }
+
+  .mp-list > a:hover,
+  .mp-list > button:hover,
+  .mp-list > li:hover,
+  .mp-list > .mp-list__row:hover {
+    background: rgb(var(--muted) / 0.4);
+  }
+
+  .mp-list > :is(a, button) {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .mp-list > :is(a, button) + *,
+  .mp-list > * + :is(a, button) {
+    border-top: 1px solid rgb(var(--border) / 0.4);
+  }
+
+  .mp-list__meta {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: rgb(var(--muted-foreground));
+  }
+
+  .mp-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid rgb(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+    text-align: left;
+  }
+
+  .mp-table th {
+    padding: 0.5rem 1rem;
+    font-weight: 400;
+    color: rgb(var(--muted-foreground));
+  }
+
+  .mp-table td {
+    padding: 0.625rem 1rem;
+  }
+
+  .mp-table :is(td, th) {
+    border-top: 1px solid rgb(var(--border) / 0.4);
+  }
+
+  .mp-table thead tr:first-child :is(td, th) {
+    border-top: 0;
+  }
+
+  .mp-table tbody tr:hover {
+    background: rgb(var(--muted) / 0.5);
+  }
+
+  /* A notice is one borderless band: no icon, no side stripe. */
+  .mp-notice {
+    padding: 0.75rem 1.25rem;
+    border-radius: 1rem;
+    background: rgb(var(--primary) / 0.06);
+    color: rgb(var(--foreground));
+  }
+
+  .mp-notice--destructive {
+    background: rgb(var(--destructive) / 0.06);
+    color: rgb(var(--destructive));
+  }
+
+  /* An empty state is one dashed area, no illustration. */
+  .mp-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2rem 1rem;
+    border: 1px dashed rgb(var(--border));
+    border-radius: var(--radius);
+    color: rgb(var(--muted-foreground));
+    text-align: center;
+  }
+
+  /* A status is a dot and text. */
+  .mp-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.5rem;
+    border-radius: 9999px;
+    background: rgb(var(--muted-foreground));
+    vertical-align: middle;
+  }
+
+  .mp-dot--success {
+    background: rgb(var(--success));
+  }
+
+  .mp-dot--warning {
+    background: rgb(var(--warning));
+  }
+
+  .mp-dot--destructive {
+    background: rgb(var(--destructive));
+  }
+
+  .mp-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 1.25rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    background: rgb(var(--muted));
+    color: rgb(var(--foreground));
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .mp-badge--primary {
+    background: rgb(var(--primary));
+    color: rgb(var(--primary-foreground));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mp-btn {
+      transition: none;
+    }
+  }
+}
