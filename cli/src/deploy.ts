@@ -26,6 +26,7 @@ import {
   inlineSharedProblem,
 } from './collections.js'
 import { signInProblems } from './sign-in.js'
+import { dashboardProblems } from './dashboard.js'
 import { eventActionProblems } from './events-actions.js'
 import {
   CONFIG_FILE,
@@ -155,6 +156,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
 
   refuseInvalidCollections(config)
   refuseInvalidSignIn(config)
+  refuseInvalidDashboard(config)
   refuseInvalidEventsAndActions(config)
   refuseInvalidReservationInvites(config)
 
@@ -530,6 +532,16 @@ function refuseInvalidSignIn(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with sign-in:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** The fields a dashboard app cannot have are reported before the build too. */
+function refuseInvalidDashboard(config: MarcaponyConfig): void {
+  const problems = dashboardProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with the dashboard placement:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }

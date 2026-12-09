@@ -415,7 +415,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `runtime`            | no       | The Marcapony runtime version, such as `2026-12` (default: the oldest)          |
 | `ignore`             | no       | Files never saved with the source, in `.gitignore` syntax; `!` re-includes      |
 | `env`                | no       | Settings and secrets the app needs: `{ "NAME": { "secret", "required", "description" } }` |
-| `placement`          | no       | `portal` (behind the customer portal login) or `public`                         |
+| `placement`          | no       | `portal` (behind the customer portal login), `dashboard` (used by your team inside the Marcapony dashboard) or `public` |
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
 | `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
@@ -472,11 +472,43 @@ are for apps with `"placement": "portal"`.
 
 A mistake in these fields stops `marcapony app deploy` before the build.
 
+### Apps in the Marcapony dashboard
+
+`"placement": "dashboard"` makes the app a tool for your account's team. It is
+opened inside the Marcapony dashboard, has no public address, and works with
+team data, so `dataAccess` is `team` and its permissions are the ones the owner
+gives to team members. The team signs in to the dashboard, so `signIn`,
+`signInScreen` and `portal` are refused for it, and so is
+`reservationInvites`. A deploy can move an app from `portal` with team data to
+`dashboard`; an app that is public cannot move to the dashboard, and a
+dashboard app cannot move out of it.
+
+```json
+{
+  "manifest": 2,
+  "app": "orders",
+  "build": "bun run build",
+  "placement": "dashboard",
+  "dataAccess": "team",
+  "permissions": [
+    { "id": "view", "label": "View orders", "grants": ["orders.read"] }
+  ]
+}
+```
+
+In the browser, `marcapony-sdk/host` follows the dashboard's theme and talks to
+the dashboard around the app, and `marcapony-sdk/ui.css` is a style kit with the
+dashboard's tokens (see the SDK's README). When a dashboard app is deployed the
+platform checks its styles and refuses fixed colours, gradients, glass and blur,
+side stripes, uppercase micro-labels, icon tiles and external fonts. The
+`AGENTS.md` block that `marcapony app link` writes lists the style rules.
+`create-marcapony-app --template dashboard` starts from a working example.
+
 ### Reservation invite pages
 
 An app that owns the page a reservation invite link opens declares it with
 `"reservationInvites": true`. Only public apps can be invite pages (a deploy
-with `"placement": "portal"` and this field is refused before the build). The deploy sends the declaration; without it the
+with `"placement": "portal"` or `"dashboard"` and this field is refused before the build). The deploy sends the declaration; without it the
 business cannot choose the app as the invite page, even when its key holds the
 `reservation-invites:use` permission. The invite token arrives in the address
 fragment (`https://<app address>/#invite=<token>`): the app reads it in the
