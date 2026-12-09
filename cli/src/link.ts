@@ -14,6 +14,7 @@ import { renderAgents, writeAgentsFile } from './agents.js'
 import {
   NEWEST_RUNTIME,
   SCHEMA_REF,
+  appRenamedLine,
   detectDefaults,
   ensureEnvFileIgnored,
   envFileOf,
@@ -115,7 +116,7 @@ export async function runLink(options: LinkOptions): Promise<void> {
 
   log(`Linked to ${config.app} (${result.environmentName}).`)
   if (renamedFrom) {
-    log(`  marcapony.json "app" updated from "${renamedFrom}" to "${config.app}"`)
+    log(appRenamedLine(renamedFrom, config.app))
   }
   log(`  ${envFile.padEnd(14)} MARCAPONY_API_KEY, MARCAPONY_API_URL written`)
   if (result.expiresAt)
@@ -314,7 +315,7 @@ async function runLoginLink(options: LoginLinkContext): Promise<void> {
     `Linked to ${app.slug} (${environment.name}) with your login to ${login.record.accountName ?? login.record.accountSlug ?? 'this business'}.`,
   )
   if (existing?.app && existing.app !== app.slug) {
-    log(`  marcapony.json "app" updated from "${existing.app}" to "${app.slug}"`)
+    log(appRenamedLine(existing.app, app.slug))
   }
   log('  .marcapony/project.json  app and environment ids (commit it, it holds no secret)')
   log(`  ${envFile.padEnd(14)} a data-only key for local runs; it cannot deploy`)
