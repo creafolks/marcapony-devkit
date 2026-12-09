@@ -42,6 +42,7 @@ export {
   actionsHandler,
   ActionError,
   ACTION_HEADER,
+  CALL_HEADER,
   CHAIN_HEADER,
   type ActionCaller,
   type ActionContext,

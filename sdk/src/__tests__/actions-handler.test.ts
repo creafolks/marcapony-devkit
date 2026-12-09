@@ -486,6 +486,25 @@ describe('actionsHandler', () => {
     expect(calls[0]?.headers.Authorization).toBe('Bearer mpk_x')
   })
 
+  it('sends the call id back with what the handler emits, and drops a malformed one', async () => {
+    const callId = '0b6f2c1e-6a43-4f8e-9d55-3f1d2a7c9e10'
+    const { pair, mp, calls, handler } = await setup({
+      add_points: async (_input, ctx) => {
+        await ctx.mp.events.emit('points_added')
+        return {}
+      },
+    })
+    await handler(await actionRequest(pair, { headers: { 'x-marcapony-call': callId } }))
+    await handler(await actionRequest(pair, { headers: { 'x-marcapony-call': 'not-a-call' } }))
+    await handler(await actionRequest(pair))
+    expect(calls[0]?.headers['x-marcapony-call']).toBe(callId)
+    expect(calls[1]?.headers['x-marcapony-call']).toBeUndefined()
+    expect(calls[2]?.headers['x-marcapony-call']).toBeUndefined()
+    // The app's own client, outside the handler, never carries it.
+    await mp.events.emit('points_added')
+    expect(calls[3]?.headers['x-marcapony-call']).toBeUndefined()
+  })
+
   it('keeps the chain depth on requests made as the member', async () => {
     const { pair, calls, handler } = await setup(
       {
