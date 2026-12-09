@@ -260,7 +260,7 @@ describe('connectHost: dashboard', () => {
     host.askMarco('   ')
     expect(env.posted.length).toBe(before)
     host.setTitle('x'.repeat(200))
-    expect((env.posted.at(-1)?.message.title as string).length).toBe(120)
+    expect((env.posted.at(-1)?.message.title as string | undefined)?.length).toBe(120)
   })
 
   it('lets at most five toasts through in ten seconds', () => {
