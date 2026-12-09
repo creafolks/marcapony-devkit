@@ -151,7 +151,9 @@ describe.each(NAMES as TemplateName[])('the %s template', (name) => {
     // `app` is written by `bun run link`; a template must not invent one.
     expect(config.app).toBeUndefined()
     expect(config.bindings).toBeUndefined()
-    if (config.placement !== undefined) expect(['portal', 'public']).toContain(config.placement)
+    if (config.placement !== undefined) {
+      expect(['portal', 'public', 'dashboard']).toContain(config.placement)
+    }
     if (config.dataAccess !== undefined) {
       expect(['account', 'visitor', 'customer', 'team']).toContain(config.dataAccess)
     }
@@ -217,6 +219,50 @@ describe('the portal templates', () => {
     expect(readFileSync(join(ROOT, 'game', 'src/ui/App.tsx'), 'utf8')).toContain(
       "from 'marcapony-sdk/browser'",
     )
+  })
+})
+
+describe('the dashboard template', () => {
+  const read = (file: string) => readFileSync(join(ROOT, 'dashboard', file), 'utf8')
+
+  it('declares a dashboard app for the team with a sample permission', () => {
+    const config = JSON.parse(read('marcapony.json')) as TemplateConfig
+    expect(config).toMatchObject({ placement: 'dashboard', dataAccess: 'team' })
+    expect(config.permissions?.[0]).toMatchObject({ id: 'view', grants: ['reservations.read'] })
+    expect(config.signIn).toBeUndefined()
+    expect(config.signInScreen).toBeUndefined()
+    expect(config.portal).toBeUndefined()
+  })
+
+  it('connects to the host and sets the title on every screen', () => {
+    expect(read('src/ui/main.tsx')).toContain("from 'marcapony-sdk/host'")
+    expect(read('src/ui/main.tsx')).toContain("import 'marcapony-sdk/ui.css'")
+    expect(read('src/ui/main.tsx')).toContain('applyTheme()')
+    const app = read('src/ui/App.tsx')
+    expect(app).toContain("from 'marcapony-sdk/host'")
+    expect(app.match(/host\.setTitle\(/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(app).toContain('host.navigate(')
+  })
+
+  it('uses the kit classes and no fixed colours', () => {
+    const app = read('src/ui/App.tsx')
+    for (const name of [
+      'mp-page',
+      'mp-title',
+      'mp-section-title',
+      'mp-list',
+      'mp-notice',
+      'mp-empty',
+    ]) {
+      expect(app).toContain(name)
+    }
+    const styles = read('src/ui/styles.css')
+    expect(styles).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgb\(\d|hsl\(|gradient|backdrop|uppercase/)
+  })
+
+  it('serves assets and calls /api from the root, because the app has real paths', () => {
+    expect(read('vite.config.ts')).toContain("base: '/'")
+    expect(read('src/ui/App.tsx')).toContain("api<Me>('/api/me')")
   })
 })
 
