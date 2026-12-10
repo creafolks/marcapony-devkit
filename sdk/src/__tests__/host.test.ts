@@ -317,7 +317,10 @@ describe('connectHost: confirm before the host speaks', () => {
     const answer = host.confirm({ title: 'Delete?', body: 'Gone for good.' })
     expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready'])
     env.deliver(init())
-    const request = env.posted.find((p) => p.message.type === 'mp:confirm')?.message as Record<string, unknown>
+    const request = env.posted.find((p) => p.message.type === 'mp:confirm')?.message as Record<
+      string,
+      unknown
+    >
     expect(request).toMatchObject({ title: 'Delete?', body: 'Gone for good.' })
     env.deliver({ type: 'mp:confirm:result', id: request.id, ok: true })
     expect(await answer).toBe(true)
