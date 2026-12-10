@@ -92,6 +92,12 @@ function textProblems(field: string, value: unknown, max: number): string[] {
   return problems
 }
 
+function placementProblem(field: string, placement: unknown): string {
+  return placement === 'dashboard'
+    ? `${field} does not apply to "placement": "dashboard": the team signs in to the dashboard`
+    : `${field} needs "placement": "portal"`
+}
+
 /** Every problem with the sign-in fields the file states; empty when there is none. */
 export function signInProblems(config: {
   manifest?: unknown
@@ -116,13 +122,13 @@ export function signInProblems(config: {
     // Only a placement the file states can be checked here; an omitted one is
     // the stored value, which the platform checks.
     if (placement !== undefined && placement !== 'portal') {
-      problems.push('signIn needs "placement": "portal"')
+      problems.push(placementProblem('signIn', placement))
     }
   }
 
   if (signInScreen === undefined) return problems
   if (placement !== undefined && placement !== 'portal') {
-    problems.push('signInScreen needs "placement": "portal"')
+    problems.push(placementProblem('signInScreen', placement))
   }
   if (!isObject(signInScreen)) {
     problems.push('signInScreen is an object')

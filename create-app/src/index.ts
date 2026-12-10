@@ -34,6 +34,7 @@ export const TEMPLATES = [
   { name: 'team-tool', summary: "Your team approves and updates today's reservations" },
   { name: 'character', summary: 'A character from your business that chats with visitors' },
   { name: 'game', summary: 'A game anyone can play; signing in keeps the best score' },
+  { name: 'dashboard', summary: 'An app your team uses inside the Marcapony dashboard' },
 ] as const
 
 export type TemplateName = (typeof TEMPLATES)[number]['name']

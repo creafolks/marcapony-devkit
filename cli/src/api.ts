@@ -66,7 +66,7 @@ export interface DeploymentRequest {
   vars?: Record<string, string>
   assets?: Array<{ path: string; content: string; contentType: string }>
   assetsConfig?: Record<string, unknown>
-  placement?: 'portal' | 'public'
+  placement?: 'portal' | 'public' | 'dashboard'
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
   reservationInvites?: boolean
   permissions?: Array<{ id: string; label: string; grants: string[] }>

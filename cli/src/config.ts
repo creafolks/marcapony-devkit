@@ -41,10 +41,12 @@ export interface MarcaponyConfig {
   compatibilityFlags?: string[]
   /**
    * Where the app lives: `portal` (behind the customer portal login, receives a
-   * signed identity) or `public`. Omitted leaves the stored placement alone; a
-   * deploy can move an app into the portal but never out of it.
+   * signed identity), `dashboard` (used by the account's team inside the
+   * Marcapony dashboard: no public address, works with team data) or `public`.
+   * Omitted leaves the stored placement alone; a deploy can move an app into the
+   * portal, or a team app from the portal to the dashboard, but never back out.
    */
-  placement?: 'portal' | 'public'
+  placement?: 'portal' | 'public' | 'dashboard'
   /**
    * Whose data the app works with. On the site: `account` (every customer's
    * records, for integrations and back-office tools) or `visitor` (catalog,

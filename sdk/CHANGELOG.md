@@ -4,6 +4,26 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.22.0] - 2026-12-10
+
+### Added
+
+- `marcapony-sdk/host`: `connectHost()` for an app shown inside the Marcapony
+  dashboard. It follows the dashboard's theme and language (`host.theme`,
+  `host.locale`, `host.applyTheme()`, `host.onChange()`) and can set the page
+  title, move the dashboard to a path of the app, show a toast, ask for a
+  confirmation, open a customer, order, reservation or product, hand a prompt to
+  Marco and report that the app has no identity. Outside a frame every call does
+  nothing and `confirm` falls back to `window.confirm`. Inside the portal
+  `confirm` resolves `false`, because a framed page cannot open the browser's
+  dialog: draw your own there.
+- `marcapony-sdk/ui.css`: a style kit for dashboard apps. Plain CSS with the
+  dashboard's theme tokens and the classes `mp-page`, `mp-title`, `mp-btn`,
+  `mp-input`, `mp-list`, `mp-table`, `mp-notice`, `mp-empty` and more, in the
+  `mp-kit` cascade layer.
+- `identity()` exposes `surface`: `'dashboard'` for a team member using the app
+  inside the dashboard, `'portal'` otherwise.
+
 ## [0.21.0] - 2026-12-07
 
 ### Added

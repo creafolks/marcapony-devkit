@@ -32,6 +32,7 @@ up and build on it.
 | `team-tool` | Your team approves, rejects and completes the day's reservations | Dashboard       |
 | `character` | A character from your business that chats with visitors            | Your site       |
 | `game`      | A game anyone can play; signing in keeps the best score            | Its own address |
+| `dashboard` | An app your team uses inside the Marcapony dashboard, in its style | Dashboard       |
 
 Each template's `README.md` says which placement, data access, scopes and
 permissions to choose when you create the app under **My Apps** in the

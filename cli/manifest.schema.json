@@ -71,7 +71,10 @@
         }
       }
     },
-    "placement": { "enum": ["portal", "public"] },
+    "placement": {
+      "enum": ["portal", "public", "dashboard"],
+      "description": "`portal`: behind the customer portal login. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `signIn`, `signInScreen` and `portal` do not apply. `public`: served on the site."
+    },
     "dataAccess": { "enum": ["account", "visitor", "customer", "team"] },
     "reservationInvites": {
       "type": "boolean",

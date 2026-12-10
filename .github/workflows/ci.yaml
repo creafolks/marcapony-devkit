@@ -101,7 +101,7 @@ jobs:
           git fetch origin "${{ github.base_ref }}" --quiet
 
           CHANGED=$(git diff --name-only "$BASE...HEAD" -- \
-            "$PKG/src" "$PKG/template" "$PKG/package.json" "$PKG/tsconfig.build.json" \
+            "$PKG/src" "$PKG/styles" "$PKG/template" "$PKG/package.json" "$PKG/tsconfig.build.json" \
             "$PKG/README.md" "$PKG/LICENSE.md" tsconfig.base.json \
             ":(exclude)$PKG/src/__tests__")
           if [ -z "$CHANGED" ]; then

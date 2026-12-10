@@ -140,13 +140,78 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 
 - `identity()` is for display; the platform enforces access on every call.
   `who.can(id)` checks a permission from your `marcapony.json`, and
-  `who.preview` is true while the owner previews the app (writes are simulated).
+  `who.preview` is true while the owner previews the app (writes are simulated),
+  and `who.surface` is `'dashboard'` for a team member using the app inside the
+  Marcapony dashboard and `'portal'` otherwise.
 - A customer-facing app without an identity gets 403 `identity_required`
   (`PermissionDeniedError`) on customer data, even with the scope.
 - Never read, log or forward the identity header or the portal cookie.
 - Locally there is no identity: `identity()` throws without `appId` and returns
   null with it, and `forRequest()` throws `UnauthorizedError`. Test portal and
   team flows on the deployed app from the dashboard.
+
+## Apps in the Marcapony dashboard
+
+An app with `"placement": "dashboard"` in `marcapony.json` is used by your
+account's team inside the Marcapony dashboard. It has no public address and
+works with team data. The SDK has two browser pieces for it.
+
+`marcapony-sdk/host` talks to the dashboard around the app:
+
+```ts
+import { connectHost } from 'marcapony-sdk/host'
+
+const host = connectHost()
+host.applyTheme() // follows the dashboard's light or dark choice
+host.setTitle('Orders')
+
+if (await host.confirm({ title: 'Delete order?', body: 'This cannot be undone.', destructive: true })) {
+  host.toast('success', 'Deleted')
+}
+```
+
+| Call                                          | What it does                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `host.surface`, `host.theme`, `host.locale`   | Where the app is shown (`'dashboard'`, `'portal'` or `'standalone'`), `'light'` or `'dark'`, `'tr'` or `'en'` |
+| `host.onChange(callback)`                     | Runs when one of those changes; returns a function that stops listening                   |
+| `host.applyTheme(element?)`                   | Writes the dashboard's theme onto CSS variables and toggles the `dark` class on the element (the page root by default); it keeps following changes |
+| `host.setTitle(title)`                        | The title the dashboard shows for the app                                                 |
+| `host.navigate(path)`                         | Moves the dashboard to that path of the app, so reload and back keep working              |
+| `host.toast(level, message)`                  | A toast in the dashboard (`'info'`, `'success'` or `'error'`)                             |
+| `host.confirm({ title, body, confirmLabel?, destructive? })` | The dashboard's own dialog; resolves `true` or `false`                     |
+| `host.open({ kind, id })`                     | Opens a `'customer'`, `'order'`, `'reservation'` or `'product'` on its dashboard page     |
+| `host.askMarco(prompt)`                       | Puts a prompt in Marco's message box; the person still sends it                           |
+| `host.reportIdentity(signedIn)`               | Tells the dashboard the app has no identity, so it can offer to open the app in its own tab |
+
+Outside the dashboard (the app opened on its own, or in a test) there is no
+host: every call does nothing and `confirm` uses the browser's own dialog.
+Inside the customer portal `confirm` resolves `false` at once, because a framed
+page cannot open the browser's dialog: draw your own dialog there. The
+dashboard is trusted only from its own origins, and messages the app sends go
+to the page that framed it, never to every origin.
+
+`marcapony-sdk/ui.css` is the style kit: plain CSS with the dashboard's theme
+tokens as defaults and the classes `mp-page`, `mp-title`, `mp-section-title`,
+`mp-muted`, `mp-btn` (with `--primary`, `--outline`, `--ghost`, `--destructive`),
+`mp-input`, `mp-select`, `mp-textarea`, `mp-field`, `mp-label`, `mp-list`,
+`mp-table`, `mp-notice` (with `--destructive`), `mp-empty`, `mp-dot` and
+`mp-badge`. It works in any framework and sits in the `mp-kit` cascade layer, so
+your own rules win.
+
+```ts
+import 'marcapony-sdk/ui.css'
+```
+
+```html
+<main class="mp-page">
+  <h1 class="mp-title">Orders</h1>
+  <ul class="mp-list"><li>#1042 <span class="mp-list__meta">Today</span></li></ul>
+</main>
+```
+
+Use only the theme tokens (`rgb(var(--primary))` and the others in the file) for
+colours, so light and dark both work. The dashboard checks an app's styles when
+it is deployed and refuses fixed colours, gradients, glass and blur.
 
 ## Sign-in inside the app
 
