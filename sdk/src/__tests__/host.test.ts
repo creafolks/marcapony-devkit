@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { connectHost, DASHBOARD_ORIGINS } from '../host'
 
 const DASHBOARD = 'https://app.marcapony.com'
+const APP = 'https://preview--env-1.marcapony.page'
 
 interface Posted {
   message: Record<string, unknown>
@@ -52,7 +53,7 @@ function fake(options: FakeOptions = {}) {
       listeners.push(listener)
     },
     navigator: { language: 'tr-TR' },
-    location: { ancestorOrigins: ancestor ? [ancestor] : [] },
+    location: { ancestorOrigins: ancestor ? [ancestor] : [], href: `${APP}/orders` },
     document: { referrer, documentElement: root },
     confirm: (text: string) => {
       confirms.push(text)
@@ -138,6 +139,12 @@ describe('connectHost: greeting', () => {
     connectHost({ window: unknown.window })
     expect(unknown.posted.map((p) => p.origin)).toEqual([...DASHBOARD_ORIGINS])
     expect(unknown.posted.some((p) => p.origin === '*')).toBe(false)
+  })
+
+  it("ignores a referrer that is the app's own page after a load inside the frame", () => {
+    const reloaded = fake({ ancestor: null, referrer: `${APP}/customers` })
+    connectHost({ window: reloaded.window })
+    expect(reloaded.posted.map((p) => p.origin)).toEqual([...DASHBOARD_ORIGINS])
   })
 })
 
@@ -303,6 +310,21 @@ describe('connectHost: dashboard', () => {
   })
 })
 
+describe('connectHost: confirm before the host speaks', () => {
+  it('waits for mp:init, then asks the dashboard', async () => {
+    const env = fake()
+    const host = connectHost({ window: env.window })
+    const answer = host.confirm({ title: 'Delete?', body: 'Gone for good.' })
+    expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready'])
+    env.deliver(init())
+    const request = env.posted.find((p) => p.message.type === 'mp:confirm')?.message as Record<string, unknown>
+    expect(request).toMatchObject({ title: 'Delete?', body: 'Gone for good.' })
+    env.deliver({ type: 'mp:confirm:result', id: request.id, ok: true })
+    expect(await answer).toBe(true)
+    expect(env.confirms).toEqual([])
+  })
+})
+
 describe('connectHost: portal', () => {
   it('reads a theme alone as a portal and sends only what a portal understands', async () => {
     const env = fake({ ancestor: 'https://portal.example' })
@@ -317,7 +339,8 @@ describe('connectHost: portal', () => {
     host.askMarco('Hi')
     expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready', 'mp:title'])
     expect(env.posted.at(-1)?.origin).toBe('https://portal.example')
-    expect(await host.confirm({ title: 'Sure?', body: 'Really.' })).toBe(true)
-    expect(env.confirms.length).toBe(1)
+    // A framed page cannot open the browser's dialog: the app draws its own.
+    expect(await host.confirm({ title: 'Sure?', body: 'Really.' })).toBe(false)
+    expect(env.confirms).toEqual([])
   })
 })

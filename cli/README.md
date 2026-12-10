@@ -500,7 +500,7 @@ In the browser, `marcapony-sdk/host` follows the dashboard's theme and talks to
 the dashboard around the app, and `marcapony-sdk/ui.css` is a style kit with the
 dashboard's tokens (see the SDK's README). When a dashboard app is deployed the
 platform checks its styles and refuses fixed colours, gradients, glass and blur,
-side stripes, uppercase micro-labels, icon tiles and external fonts. The
+side stripes, uppercase micro-labels and external fonts. The
 `AGENTS.md` block that `marcapony app link` writes lists the style rules.
 `create-marcapony-app --template dashboard` starts from a working example.
 

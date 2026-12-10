@@ -184,7 +184,9 @@ if (await host.confirm({ title: 'Delete order?', body: 'This cannot be undone.',
 | `host.reportIdentity(signedIn)`               | Tells the dashboard the app has no identity, so it can offer to open the app in its own tab |
 
 Outside the dashboard (the app opened on its own, or in a test) there is no
-host: every call does nothing and `confirm` uses the browser's own dialog. The
+host: every call does nothing and `confirm` uses the browser's own dialog.
+Inside the customer portal `confirm` resolves `false` at once, because a framed
+page cannot open the browser's dialog: draw your own dialog there. The
 dashboard is trusted only from its own origins, and messages the app sends go
 to the page that framed it, never to every origin.
 

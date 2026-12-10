@@ -7,7 +7,9 @@
  *
  * Outside a frame (the app opened on its own address, or a test) there is no
  * host: every call is a safe no-op and `confirm` falls back to the browser's
- * own dialog.
+ * own dialog. Inside a frame `confirm` needs the dashboard: a framed page may
+ * not open the browser's dialog, so in the portal it resolves false and the
+ * app draws its own.
  *
  * Only messages from the parent window are read. Beyond the theme, a message
  * from the dashboard counts only when it comes from one of the dashboard's own
@@ -58,7 +60,10 @@ export interface Host {
   /** Moves the host to this path of the app (for example `/orders`); it keeps the app's address in the URL. */
   navigate: (path: string) => void
   toast: (level: ToastLevel, message: string) => void
-  /** Asks in the host's own dialog. Resolves false when the person cancels. */
+  /**
+   * Asks in the dashboard's own dialog. Resolves false when the person cancels.
+   * Inside the portal it resolves false at once: draw your own dialog there.
+   */
   confirm: (options: ConfirmOptions) => Promise<boolean>
   /** Opens a record on its page in the dashboard. */
   open: (target: OpenTarget) => void
@@ -113,6 +118,8 @@ const TOAST_LEVELS: readonly string[] = ['info', 'success', 'error']
 const TOAST_LIMIT = 5
 const TOAST_WINDOW_MS = 10_000
 const QUEUE_LIMIT = 20
+/** How long a confirm asked before the host spoke waits for it. */
+const CONFIRM_WAIT_MS = 5_000
 
 interface ThemeState {
   appearance: HostTheme
@@ -192,7 +199,9 @@ function guessParentOrigins(win: Window): string[] {
   const fromAncestors = location?.ancestorOrigins?.[0]
   if (fromAncestors && fromAncestors !== 'null') return [fromAncestors]
   const fromReferrer = win.document?.referrer ? originOf(win.document.referrer) : null
-  if (fromReferrer) return [fromReferrer]
+  // After a full page load inside the frame the referrer is the app itself,
+  // which says nothing about the parent (Firefox has no ancestorOrigins).
+  if (fromReferrer && fromReferrer !== originOf(win.location?.href ?? '')) return [fromReferrer]
   return [...DASHBOARD_ORIGINS]
 }
 
@@ -214,6 +223,7 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
   const appliedVariables = new WeakMap<HTMLElement, string[]>()
   const pendingConfirms = new Map<string, (ok: boolean) => void>()
   let queue: Outgoing[] = []
+  const pinWaiters = new Set<() => void>()
   const toastTimes: number[] = []
   let confirmSeq = 0
 
@@ -316,7 +326,10 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
 
     if (themeState) theme = themeState.appearance
     paintAll()
-    if (pinnedOrigin) flush()
+    if (pinnedOrigin) {
+      flush()
+      for (const waiter of [...pinWaiters]) waiter()
+    }
     if (before !== `${surface}|${theme}|${locale}`) notify()
   }
 
@@ -354,18 +367,37 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
     confirm(options) {
       const title = String(options.title).slice(0, 80)
       const body = String(options.body ?? '').slice(0, 400)
-      if (surface !== 'dashboard') {
+      if (!framed) {
         const text = body ? `${title}\n\n${body}` : title
         return Promise.resolve(typeof win.confirm === 'function' ? win.confirm(text) : false)
       }
-      confirmSeq += 1
-      const id = `c${confirmSeq}-${Math.random().toString(36).slice(2, 10)}`
+      const ask = (): Promise<boolean> => {
+        // A framed page may not open the browser's dialog (the frames are
+        // sandboxed without modals), so only the dashboard can ask.
+        if (surface !== 'dashboard') return Promise.resolve(false)
+        confirmSeq += 1
+        const id = `c${confirmSeq}-${Math.random().toString(36).slice(2, 10)}`
+        return new Promise<boolean>((resolve) => {
+          pendingConfirms.set(id, resolve)
+          const message: Record<string, unknown> = { type: 'mp:confirm', id, title, body }
+          if (options.confirmLabel) message.confirmLabel = String(options.confirmLabel).slice(0, 30)
+          if (options.destructive) message.destructive = true
+          send(message)
+        })
+      }
+      if (pinnedOrigin) return ask()
+      // Asked before the host spoke: wait for it to say what it is.
       return new Promise<boolean>((resolve) => {
-        pendingConfirms.set(id, resolve)
-        const message: Record<string, unknown> = { type: 'mp:confirm', id, title, body }
-        if (options.confirmLabel) message.confirmLabel = String(options.confirmLabel).slice(0, 30)
-        if (options.destructive) message.destructive = true
-        send(message)
+        const waiter = () => {
+          pinWaiters.delete(waiter)
+          clearTimeout(timer)
+          ask().then(resolve)
+        }
+        const timer = setTimeout(() => {
+          pinWaiters.delete(waiter)
+          resolve(false)
+        }, CONFIRM_WAIT_MS)
+        pinWaiters.add(waiter)
       })
     },
     open(target) {

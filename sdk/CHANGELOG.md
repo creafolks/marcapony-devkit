@@ -14,7 +14,9 @@ minor release may contain breaking changes; each one is listed below.
   title, move the dashboard to a path of the app, show a toast, ask for a
   confirmation, open a customer, order, reservation or product, hand a prompt to
   Marco and report that the app has no identity. Outside a frame every call does
-  nothing and `confirm` falls back to `window.confirm`.
+  nothing and `confirm` falls back to `window.confirm`. Inside the portal
+  `confirm` resolves `false`, because a framed page cannot open the browser's
+  dialog: draw your own there.
 - `marcapony-sdk/ui.css`: a style kit for dashboard apps. Plain CSS with the
   dashboard's theme tokens and the classes `mp-page`, `mp-title`, `mp-btn`,
   `mp-input`, `mp-list`, `mp-table`, `mp-notice`, `mp-empty` and more, in the
