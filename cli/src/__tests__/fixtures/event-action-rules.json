@@ -2232,6 +2232,190 @@
         ]
       },
       "ok": false
+    },
+    {
+      "case": "an event that names its customer and recorded-by fields",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": "customerId",
+            "recordedBy": "staffUserId",
+            "fields": [
+              {
+                "key": "customerId",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "staffUserId",
+                "label": "Value",
+                "type": "string"
+              },
+              {
+                "key": "branch",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an event that names only its customer field",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": "customerId",
+            "fields": [
+              {
+                "key": "customerId",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "an event that names only its recorded-by field",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "recordedBy": "staffUserId",
+            "fields": [
+              {
+                "key": "staffUserId",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "case": "a customer field the event does not declare",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": "customerId",
+            "fields": [
+              {
+                "key": "staffUserId",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a customer on an event without fields",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": "customerId"
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a customer field of type number",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": "customerId",
+            "fields": [
+              {
+                "key": "customerId",
+                "label": "Value",
+                "type": "number"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a customer that is not a text",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "customer": 1,
+            "fields": [
+              {
+                "key": "customerId",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a recorded-by field the event does not declare",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "recordedBy": "staffUserId",
+            "fields": [
+              {
+                "key": "customerId",
+                "label": "Value",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
+    },
+    {
+      "case": "a recorded-by field of type date",
+      "manifest": {
+        "events": [
+          {
+            "name": "visit_recorded",
+            "label": "Visit",
+            "recordedBy": "recordedAt",
+            "fields": [
+              {
+                "key": "recordedAt",
+                "label": "Value",
+                "type": "date"
+              }
+            ]
+          }
+        ]
+      },
+      "ok": false
     }
   ]
 }

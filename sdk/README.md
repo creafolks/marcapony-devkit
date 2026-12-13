@@ -810,6 +810,15 @@ if (emitted.ignored === 'test') {
   `RateLimitError` with the code `event_quota`, without retrying.
 - Pass `{ idempotencyKey }` as the third argument so a retried emit counts
   once.
+- An event may name the field that holds the customer's id (`customer`) and
+  the one that holds the portal user who did it (`recordedBy`) in
+  `marcapony.json`. The platform then refuses an emit whose customer field is
+  missing or is not a customer of the account, or whose `recordedBy` field is
+  not a portal user of the account, and writes the event to the customer's
+  event log too. In test mode such an emit is stored as a test row, kept for
+  7 days, and starts no automation; the call still answers
+  `{ ignored: 'test' }` without an `id`. Both keys need a platform release
+  that is not live yet. See the CLI's README.
 
 ### `actionsHandler`
 

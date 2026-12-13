@@ -282,6 +282,16 @@
                 "type": { "enum": ["string", "number", "boolean", "date"] }
               }
             }
+          },
+          "customer": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$",
+            "description": "The key of one of the event's string fields that holds the customer's id. An emit is refused when the value is missing or is not a customer of the account, and the event is also written to that customer's event log."
+          },
+          "recordedBy": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,47}$",
+            "description": "The key of one of the event's string fields that holds the portal user who did it. An emit is refused when the value is not a portal user of the account."
           }
         }
       }
