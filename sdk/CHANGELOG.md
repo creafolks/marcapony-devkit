@@ -12,7 +12,9 @@ minor release may contain breaking changes; each one is listed below.
   `recordedBy` in `marcapony.json`. The emit is refused when the customer field
   is missing or is not a customer of the account, or when `recordedBy` is not a
   portal user of the account; in test mode it is stored as a test row for 7
-  days and starts no automation. The SDK's API does not change.
+  days, starts no automation and still answers `{ ignored: 'test' }`. The
+  SDK's API does not change. Both keys need a platform release that is not
+  live yet.
 
 ## [0.22.0] - 2026-12-10
 

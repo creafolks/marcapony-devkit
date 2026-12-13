@@ -591,7 +591,8 @@ that is not live yet; until then a deploy that declares them is refused.
 An event may say which of its fields holds the customer's id (`customer`) and
 which holds the portal user who did it (`recordedBy`). Each names one of the
 event's own fields, and that field must be of type `string`. Both are
-optional.
+optional. They need a platform release that is not live yet: until it is, a
+manifest with either key passes `marcapony` checks but is refused at deploy.
 
 ```json
 {
@@ -618,7 +619,8 @@ optional.
 - When an event names `recordedBy`, an emit is refused when that field does
   not hold a portal user of the account.
 - In test mode an emit of such an event is stored as a test row, kept for 7
-  days, and starts no automation.
+  days, and starts no automation. The call still answers `{ ignored: 'test' }`
+  without an `id`.
 - The emit itself does not change: the app still calls
   `mp.events.emit(name, data)` with the ids in `data`.
 

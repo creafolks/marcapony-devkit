@@ -816,7 +816,9 @@ if (emitted.ignored === 'test') {
   missing or is not a customer of the account, or whose `recordedBy` field is
   not a portal user of the account, and writes the event to the customer's
   event log too. In test mode such an emit is stored as a test row, kept for
-  7 days, and starts no automation. See the CLI's README.
+  7 days, and starts no automation; the call still answers
+  `{ ignored: 'test' }` without an `id`. Both keys need a platform release
+  that is not live yet. See the CLI's README.
 
 ### `actionsHandler`
 
