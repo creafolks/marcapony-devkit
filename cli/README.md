@@ -586,6 +586,42 @@ that is not live yet; until then a deploy that declares them is refused.
   under `routes.server` (for example `/_actions/*`) so the calls always reach
   the server.
 
+#### Events about a customer
+
+An event may say which of its fields holds the customer's id (`customer`) and
+which holds the portal user who did it (`recordedBy`). Each names one of the
+event's own fields, and that field must be of type `string`. Both are
+optional.
+
+```json
+{
+  "events": [
+    {
+      "name": "visit_recorded",
+      "label": "Visit",
+      "description": "A staff member scanned the customer's card at the till.",
+      "customer": "customerId",
+      "recordedBy": "staffUserId",
+      "fields": [
+        { "key": "customerId", "label": "Customer", "type": "string" },
+        { "key": "staffUserId", "label": "Recorded by", "type": "string" },
+        { "key": "branch", "label": "Branch", "type": "string" }
+      ]
+    }
+  ]
+}
+```
+
+- When an event names `customer`, the platform also writes it to that
+  customer's event log. An emit is refused when the customer field is missing
+  or does not hold a customer of the account.
+- When an event names `recordedBy`, an emit is refused when that field does
+  not hold a portal user of the account.
+- In test mode an emit of such an event is stored as a test row, kept for 7
+  days, and starts no automation.
+- The emit itself does not change: the app still calls
+  `mp.events.emit(name, data)` with the ids in `data`.
+
 The app's server emits an event with `mp.events.emit(name, data)` and answers
 action calls with `actionsHandler`; both are in the SDK's README. An event
 from a test environment, or from an app in test mode, starts no automation.

@@ -97,6 +97,34 @@ describe('eventActionProblems', () => {
     ])
   })
 
+  it('checks that customer and recordedBy name string fields of the event', () => {
+    const fields = [
+      { key: 'customerId', label: 'Customer', type: 'string' },
+      { key: 'staffUserId', label: 'Recorded by', type: 'string' },
+      { key: 'visits', label: 'Visits', type: 'number' },
+    ]
+    const visit = { name: 'visit_recorded', label: 'Visit', fields }
+    expect(
+      eventActionProblems({
+        manifest: 2,
+        events: [{ ...visit, customer: 'customerId', recordedBy: 'staffUserId' }],
+      }),
+    ).toEqual([])
+    expect(
+      eventActionProblems({
+        manifest: 2,
+        events: [
+          { ...visit, customer: 'clientId', recordedBy: 'visits' },
+          { name: 'note_added', label: 'Note added', customer: 'customerId' },
+        ],
+      }),
+    ).toEqual([
+      "events[0].customer must be the key of one of the event's fields, the string field that holds the customer's id",
+      'events[0].recordedBy names the field "visits", which must be of type string',
+      "events[1].customer must be the key of one of the event's fields, the string field that holds the customer's id",
+    ])
+  })
+
   it('refuses a permission the file does not declare, naming the action', () => {
     const problem =
       'actions[0].permission: action "add_points" names the permission "points.manage", which is not an id under permissions; declare it there or remove it from the action'

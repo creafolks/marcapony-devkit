@@ -50,6 +50,17 @@ export interface EventDeclaration {
   description?: string
   /** The values `data` may carry. At most 20. */
   fields?: FieldDeclaration[]
+  /**
+   * The key of a `string` field that holds the customer's id. The platform
+   * refuses an emit whose value is missing or is not a customer of the
+   * account, and also writes the event to that customer's event log.
+   */
+  customer?: string
+  /**
+   * The key of a `string` field that holds the portal user who did it. The
+   * platform refuses an emit whose value is not a portal user of the account.
+   */
+  recordedBy?: string
 }
 
 export interface ActionDeclaration {
@@ -78,7 +89,7 @@ const NAME_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
  */
 const ACTIONS_PATH_PATTERN = /^(\/[A-Za-z0-9_-]+)+$/
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,47}$/
-const EVENT_KEYS = ['name', 'label', 'description', 'fields']
+const EVENT_KEYS = ['name', 'label', 'description', 'fields', 'customer', 'recordedBy']
 const ACTION_KEYS = [
   'name',
   'label',
@@ -165,6 +176,31 @@ function descriptionProblems(value: unknown, at: string, required: boolean): str
   ]
 }
 
+/**
+ * `customer` and `recordedBy` name the field of the event that holds the id,
+ * so each must be the key of one of the event's own `string` fields.
+ */
+function eventFieldRefProblems(
+  event: Record<string, unknown>,
+  at: string,
+  ref: 'customer' | 'recordedBy',
+): string[] {
+  const value = event[ref]
+  if (value === undefined) return []
+  const fields: unknown[] = Array.isArray(event.fields) ? event.fields : []
+  const field = fields.find(
+    (entry): entry is Record<string, unknown> => isObject(entry) && entry.key === value,
+  )
+  if (typeof value === 'string' && field?.type === 'string') return []
+  const what = ref === 'customer' ? "the customer's id" : 'the portal user who did it'
+  if (typeof value !== 'string' || field === undefined) {
+    return [
+      `${at}.${ref} must be the key of one of the event's fields, the string field that holds ${what}`,
+    ]
+  }
+  return [`${at}.${ref} names the field "${value}", which must be of type string`]
+}
+
 function eventProblems(events: unknown): string[] {
   if (events === undefined) return []
   if (!Array.isArray(events)) return ['events must be a list']
@@ -184,6 +220,8 @@ function eventProblems(events: unknown): string[] {
     problems.push(...labelProblems(event.label, at))
     problems.push(...descriptionProblems(event.description, at, false))
     problems.push(...fieldProblems(event.fields, `${at}.fields`, false))
+    problems.push(...eventFieldRefProblems(event, at, 'customer'))
+    problems.push(...eventFieldRefProblems(event, at, 'recordedBy'))
   })
   return problems
 }
