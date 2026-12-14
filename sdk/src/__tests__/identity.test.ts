@@ -157,6 +157,7 @@ describe('forRequest()', () => {
       'kind',
       'me',
       'records',
+      'staff',
       'reservations',
       'orders',
       'customers',
