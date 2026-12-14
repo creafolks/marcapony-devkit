@@ -62,8 +62,8 @@ describe('the customer pass', () => {
     const unavailable = scoped(() =>
       Response.json({ error: { code: 'pass_unavailable', message: 'Off' } }, { status: 503 }),
     )
-    expect(await unavailable.client.me.customerPass.issue().catch((e: unknown) => e)).toBeInstanceOf(
-      ServerError,
-    )
+    expect(
+      await unavailable.client.me.customerPass.issue().catch((e: unknown) => e),
+    ).toBeInstanceOf(ServerError)
   })
 })
