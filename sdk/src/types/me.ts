@@ -21,6 +21,28 @@ export interface ListOwnReservationsParams {
   to?: string
 }
 
+/**
+ * A short-lived pass for the signed-in customer to show as a QR code at the
+ * till (`me.customerPass.issue`). The token is opaque: it names no one to a
+ * camera. Fetch the next one after `refreshAfter`; it stops working at
+ * `expiresAt`.
+ */
+export interface CustomerPass {
+  token: string
+  expiresAt: string
+  refreshAfter: string
+}
+
+/** The customer a pass names, for a staff member (`staff.customerPass.verify`). */
+export interface VerifiedCustomerPass {
+  customerId: string
+  name: string | null
+  /** Store it with a reward redemption so one pass redeems once. */
+  passId: string
+  issuedAt: string
+  expiresAt: string
+}
+
 /** The signed-in customer's own record (`me.profile.get`). */
 export interface MeProfile {
   id: string

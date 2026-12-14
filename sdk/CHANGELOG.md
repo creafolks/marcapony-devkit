@@ -4,6 +4,20 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [Unreleased]
+
+### Added
+
+- `forRequest(request).me.customerPass.issue()`: a 60-second pass the
+  signed-in customer shows as a QR code at the till.
+- `forRequest(request).staff.customerPass.verify(token)`: who is at the till,
+  for a staff member (a portal user whose role the business marked as a staff
+  role).
+- `Identity.staffRole`: the staff role the person acts under, or null.
+- Types `CustomerPass` and `VerifiedCustomerPass`.
+
+These need a platform release that is not live yet.
+
 ## [0.23.0] - 2026-12-13
 
 ### Changed

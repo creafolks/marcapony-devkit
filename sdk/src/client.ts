@@ -31,6 +31,7 @@ import {
 import { meResource, type MeClient } from './resources/me.js'
 import { mediaResource, type MediaResource } from './resources/media.js'
 import { memberClient, type MemberClient } from './resources/member.js'
+import { staffResource, type StaffClient } from './resources/staff.js'
 import { ordersResource, type OrdersResource } from './resources/orders.js'
 import {
   discountsResource,
@@ -77,6 +78,11 @@ export type ScopedClient = {
    * `signed_in` collection needs it, and a team member writes here.
    */
   records: SharedRecords
+  /**
+   * What a staff member does for the business: a portal user whose portal
+   * role the business marked as a staff role. Anyone else gets 403.
+   */
+  staff: StaffClient
 } & MemberClient
 
 /** A shared collection by name (`"scope": "shared"` in marcapony.json). */
@@ -198,6 +204,7 @@ function buildClient(parts: ClientParts): MarcaponyClient {
         kind: unverifiedKind(token),
         me: meResource(scoped),
         records: recordsResource(scoped, 'shared'),
+        staff: staffResource(scoped),
         ...memberClient(scoped),
       }
     },
