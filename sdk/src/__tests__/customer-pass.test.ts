@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { createClient } from '../index'
+import { createClient, ServerError, ValidationError } from '../index'
 
 const BASE = 'https://api.test/ext/v1'
 
@@ -47,8 +47,23 @@ describe('the customer pass', () => {
         { status: 400 },
       ),
     )
-    await expect(client.staff.customerPass.verify('mpp1.x')).rejects.toMatchObject({
-      code: 'pass_expired',
-    })
+    const error = await client.staff.customerPass.verify('mpp1.x').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ValidationError)
+    expect(error).toMatchObject({ code: 'pass_expired' })
+  })
+
+  it('maps a forged pass to ValidationError and a missing secret to ServerError', async () => {
+    const forged = scoped(() =>
+      Response.json({ error: { code: 'invalid_pass', message: 'Not valid' } }, { status: 400 }),
+    )
+    expect(
+      await forged.client.staff.customerPass.verify('x').catch((e: unknown) => e),
+    ).toBeInstanceOf(ValidationError)
+    const unavailable = scoped(() =>
+      Response.json({ error: { code: 'pass_unavailable', message: 'Off' } }, { status: 503 }),
+    )
+    expect(await unavailable.client.me.customerPass.issue().catch((e: unknown) => e)).toBeInstanceOf(
+      ServerError,
+    )
   })
 })

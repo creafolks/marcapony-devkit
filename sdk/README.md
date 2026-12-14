@@ -459,7 +459,9 @@ const at = await mp.forRequest(request).staff.customerPass.verify(scanned)
 
 - `verify` throws `ValidationError` with code `invalid_pass` for a forged pass,
   one of another business or of a customer that is gone, and `pass_expired` for
-  an old one (ask the customer to show it again).
+  an old one (ask the customer to show it again). Both calls throw
+  `ServerError` with code `pass_unavailable` while the platform cannot issue
+  passes.
 - Keep `passId` with a reward redemption, so one pass redeems once.
 - Record a visit by emitting your declared event from the app's server with
   the customer id and the staff member (`who.sub`) as its `recordedBy`.
