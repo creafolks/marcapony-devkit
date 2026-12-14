@@ -76,9 +76,22 @@ export interface MarcaponyConfig {
    * team tools: `reservations.read`, `reservations.write`, `orders.read`,
    * `customers.read`, `products.read`, `products.write`,
    * `records.shared.team.read`, `records.shared.team.write`) or is empty for a
-   * permission only the app interprets.
+   * permission only the app interprets. A customer's pass for the till QR:
+   * `customer-pass.own.issue`.
+   *
+   * `level` makes a permission one for the business's staff (portal users
+   * whose role the owner marked as a staff role). `staff` permissions go to
+   * every staff role at once; `manager` ones are given one by one. Only staff
+   * permissions may carry the staff grants `customers.staff.identify`,
+   * `records.shared.staff.read` and `records.shared.staff.write` (without a
+   * level these count as `manager`). Customers never get a staff permission.
    */
-  permissions?: Array<{ id: string; label: string; grants?: string[] }>
+  permissions?: Array<{
+    id: string
+    label: string
+    grants?: string[]
+    level?: 'staff' | 'manager'
+  }>
   /**
    * How a portal app appears in the portal's menu: its title (defaults to the
    * app name), an icon name and its position. Also editable on the app's page

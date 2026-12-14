@@ -69,7 +69,12 @@ export interface DeploymentRequest {
   placement?: 'portal' | 'public' | 'dashboard'
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
   reservationInvites?: boolean
-  permissions?: Array<{ id: string; label: string; grants: string[] }>
+  permissions?: Array<{
+    id: string
+    label: string
+    grants: string[]
+    level?: 'staff' | 'manager'
+  }>
   portal?: { title?: string; icon?: string; sortOrder?: number }
   /** `collections` of a version 1 marcapony.json; version 2 sends it inside `manifest`. */
   collections?: CollectionEntry[]

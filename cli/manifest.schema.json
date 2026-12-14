@@ -88,7 +88,11 @@
         "properties": {
           "id": { "type": "string" },
           "label": { "type": "string" },
-          "grants": { "type": "array", "items": { "type": "string" } }
+          "grants": { "type": "array", "items": { "type": "string" } },
+          "level": {
+            "enum": ["staff", "manager"],
+            "description": "A permission for the business's staff (portal users whose role the owner marked as a staff role). staff: every staff role gets it. manager: given one by one. Leave it out for a customer permission."
+          }
         }
       }
     },

@@ -33,6 +33,12 @@ export interface Identity {
    * of the identity.
    */
   surface: 'dashboard' | 'portal'
+  /**
+   * The staff role the person acts under, when the business marked their
+   * portal role as a staff role and the app gave them a staff permission;
+   * null otherwise. Display only: the platform checks the role on every call.
+   */
+  staffRole: string | null
 }
 
 interface Jwk {
@@ -205,6 +211,10 @@ export function createIdentityVerifier(options: IdentityVerifierOptions) {
         can: (permission: string) => permissions.includes(permission),
         preview: claims.prv === true,
         surface: claims.src === 'dashboard' ? 'dashboard' : 'portal',
+        staffRole:
+          claims.kind === 'customer' && typeof claims.srl === 'string' && claims.srl.length > 0
+            ? claims.srl
+            : null,
       }
     } catch {
       return null

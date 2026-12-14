@@ -105,6 +105,19 @@ describe('identity()', () => {
     expect(other?.surface).toBe('portal')
   })
 
+  it('exposes the staff role only on a customer token that names one', async () => {
+    const pair = await keyPair()
+    const mp = await clientFor(pair)
+    const staff = await mp.identity(requestWith(await sign(pair, claims({ srl: 'role-1' }))))
+    expect(staff?.staffRole).toBe('role-1')
+    const plain = await mp.identity(requestWith(await sign(pair, claims())))
+    expect(plain?.staffRole).toBeNull()
+    const member = await mp.identity(
+      requestWith(await sign(pair, claims({ kind: 'member', srl: 'role-1' }))),
+    )
+    expect(member?.staffRole).toBeNull()
+  })
+
   it('returns null for no header, a forged signature, another app, or an expired token', async () => {
     const pair = await keyPair()
     const mp = await clientFor(pair)
@@ -144,6 +157,7 @@ describe('forRequest()', () => {
       'kind',
       'me',
       'records',
+      'staff',
       'reservations',
       'orders',
       'customers',

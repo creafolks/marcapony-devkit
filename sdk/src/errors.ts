@@ -144,6 +144,11 @@ const ERROR_BY_CODE: Record<
   identity_required: PermissionDeniedError,
   write_not_allowed: PermissionDeniedError,
   server_only: PermissionDeniedError,
+  // The customer pass: a pass that is not valid here, or one that ran out
+  // (ask the customer to show it again), and the platform without its secret.
+  invalid_pass: ValidationError,
+  pass_expired: ValidationError,
+  pass_unavailable: ServerError,
   server_error: ServerError,
   service_unavailable: ServerError,
   invalid_history: ValidationError,

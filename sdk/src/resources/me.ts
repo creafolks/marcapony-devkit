@@ -13,6 +13,7 @@ import type {
   SellerProduct,
   SellerProductInput,
   UpdateSellerProductInput,
+  CustomerPass,
   ListOwnReservationsParams,
   ListParams,
   MeProfile,
@@ -33,6 +34,15 @@ export function meResource(t: Transport) {
     profile: {
       /** The signed-in customer's own record. */
       get: (): Promise<MeProfile> => get(t, path`/me/profile`),
+    },
+    customerPass: {
+      /**
+       * A pass the customer shows as a QR code at the till, valid 60 seconds.
+       * Ask again after `refreshAfter` while the screen is open. Needs a
+       * permission that grants `customer-pass.own.issue`. A staff member's
+       * session reads it with `staff.customerPass.verify`.
+       */
+      issue: (): Promise<CustomerPass> => create(t, path`/me/customer-pass`),
     },
     reservations: {
       /** One page of the customer's reservations, with the deposit state. */

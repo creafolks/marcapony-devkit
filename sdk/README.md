@@ -137,6 +137,7 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
 | `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `availabilityBlocks.list`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
+| `forRequest(request).staff`  | `customerPass.verify` (a staff member of the business, see below) |
 
 - `identity()` is for display; the platform enforces access on every call.
   `who.can(id)` checks a permission from your `marcapony.json`, and
@@ -416,6 +417,56 @@ await mp.forRequest(request).records('menu').put('monday', { dish: 'Mercimek' })
   collections never carry these fields.
 - Never put personal data in a shared collection: every reader of the app sees
   it.
+
+## Staff and the customer pass
+
+A business can mark a portal role as a **staff role** in the dashboard. A
+portal user holding it signs in to the portal as usual and acts for the
+business in your portal app: a cashier screen, a check-in screen. Declare the
+staff screens' permissions with a `level` in `marcapony.json`:
+
+```json
+"permissions": [
+  { "id": "card", "label": "My card", "grants": ["customer-pass.own.issue"] },
+  { "id": "cashier", "label": "Cashier", "level": "staff",
+    "grants": ["customers.staff.identify", "records.shared.staff.write"] },
+  { "id": "rewards.edit", "label": "Change rewards", "level": "manager" }
+]
+```
+
+- `staff` permissions go to every staff role of the business without a rule;
+  `manager` ones are given one by one by the owner. Customers never get a
+  staff permission, and the staff grants (`customers.staff.identify`,
+  `records.shared.staff.read`, `records.shared.staff.write`) only work for a
+  staff role.
+- `who.staffRole` (from `identity()`) is set when the person acts under a
+  staff role, for display. The platform checks the role on every call.
+- A staff member writes a shared collection whose `write` lists `team` with
+  `forRequest(request).records(name)`; the platform records who wrote it.
+
+The customer's phone shows a QR code that names them for 60 seconds, and the
+cashier's screen reads it:
+
+```ts
+// The customer's screen: refresh after refreshAfter while it is open.
+const pass = await mp.forRequest(request).me.customerPass.issue()
+// pass.token goes into the QR code; it is opaque and names no one to a camera.
+
+// The cashier's screen, after scanning:
+const at = await mp.forRequest(request).staff.customerPass.verify(scanned)
+// at.customerId, at.name, at.passId
+```
+
+- `verify` throws `ValidationError` with code `invalid_pass` for a forged pass,
+  one of another business or of a customer that is gone, and `pass_expired` for
+  an old one (ask the customer to show it again). Both calls throw
+  `ServerError` with code `pass_unavailable` while the platform cannot issue
+  passes.
+- Keep `passId` with a reward redemption, so one pass redeems once.
+- Record a visit by emitting your declared event from the app's server with
+  the customer id and the staff member (`who.sub`) as its `recordedBy`.
+- Both calls are real in test mode: they change nothing.
+- They need a platform release that is not live yet.
 
 ## Data access
 
