@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { ConflictError, createClient } from '../index'
+import { ConflictError, createClient, NotFoundError } from '../index'
 
 const BASE = 'https://api.test/ext/v1'
 
@@ -31,6 +31,21 @@ describe("a customer's records kept by staff", () => {
       Response.json({ error: { code: 'not_found', message: 'Record not found' } }, { status: 404 }),
     )
     expect(await staff.customerRecords('cus-1')('cards').get('card')).toBeNull()
+  })
+
+  it('throws for a customer who is not the business, also on get', async () => {
+    const { staff } = setup(() =>
+      Response.json(
+        { error: { code: 'customer_not_found', message: 'Customer not found' } },
+        { status: 404 },
+      ),
+    )
+    const error = await staff
+      .customerRecords('cus-x')('cards')
+      .get('card')
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(NotFoundError)
+    expect(error).toMatchObject({ code: 'customer_not_found' })
   })
 
   it('lists with the filters as query parameters', async () => {

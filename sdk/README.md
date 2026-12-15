@@ -495,9 +495,11 @@ const ledger = mp.forRequest(request).staff.customerRecords(at.customerId)('ledg
 // One entry per pass: a second scan of the same QR throws ConflictError.
 await ledger.put(`stamp-${at.passId}`, { at: new Date().toISOString() }, { createOnly: true })
 const current = await card.get('card')
-await card.put('card', { stamps: (current?.data.stamps ?? 0) + 1 }, {
-  ifVersion: current?.version,
-})
+await card.put(
+  'card',
+  { stamps: (current?.data.stamps ?? 0) + 1 },
+  current ? { ifVersion: current.version } : { createOnly: true },
+)
 ```
 
 - The records are the customer's own: they read them with
@@ -507,7 +509,9 @@ await card.put('card', { stamps: (current?.data.stamps ?? 0) + 1 }, {
   version; both throw `ConflictError` otherwise. Read again and retry on a
   version conflict, so two tills never lose a stamp.
 - Take the customer id from a verified pass, never from the browser. A
-  customer who is not the business's answers `NotFoundError`.
+  customer who is not the business's, or was erased, throws `NotFoundError`
+  with code `customer_not_found` on every call, `get` included; only a missing
+  record is null.
 - Real in test mode, like `me.records`; simulated while the owner previews.
 
 A manager can find a customer who has no QR with them:

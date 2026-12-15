@@ -81,7 +81,9 @@ export function staffResource(t: Transport) {
      * permission that grants `records.customer.staff.read`, writes
      * `records.customer.staff.write`. Take the customer id from a verified
      * pass (or a manager's search), never from the browser. A customer who is
-     * not the business's answers `NotFoundError`.
+     * not the business's, or was erased, throws `NotFoundError` with code
+     * `customer_not_found` on every call, `get` included: only a missing record
+     * is null.
      */
     customerRecords:
       (customerId: string) =>
