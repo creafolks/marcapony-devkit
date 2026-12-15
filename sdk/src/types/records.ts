@@ -66,6 +66,16 @@ export interface PutRecordOptions {
   idempotencyKey?: string
 }
 
+/** `put` of a customer's record by a staff member. */
+export interface StaffPutRecordOptions extends PutRecordOptions {
+  /**
+   * Write only if there is no record under this key yet; otherwise
+   * `ConflictError`. Key an entry by what may happen only once (a pass id)
+   * and a retry cannot write it twice. Not together with `ifVersion`.
+   */
+  createOnly?: boolean
+}
+
 export interface DeleteRecordOptions {
   /** Delete only if the record is at this version; otherwise `ConflictError`. */
   ifVersion?: number

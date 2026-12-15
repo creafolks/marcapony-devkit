@@ -148,7 +148,7 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
 | `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `availabilityBlocks.list`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
-| `forRequest(request).staff`  | `customerPass.verify` (a staff member of the business, see below) |
+| `forRequest(request).staff`  | `customerPass.verify`, `customers.search`, `customerRecords(customerId)(name).get/list/put` (a staff member of the business, see below) |
 
 - `identity()` is for display; the platform enforces access on every call.
   `who.can(id)` checks a permission from your `marcapony.json`, and
@@ -478,6 +478,50 @@ const at = await mp.forRequest(request).staff.customerPass.verify(scanned)
   the customer id and the staff member (`who.sub`) as its `recordedBy`.
 - Both calls are real in test mode: they change nothing.
 - They need a platform release that is not live yet.
+
+### Keeping a customer's records at the till
+
+A loyalty card belongs to the customer, but the cashier writes it. Declare it
+as a customer collection, give customers a permission with
+`records.own.read` only (so they see the card and cannot change it), and give
+staff one with `records.customer.staff.read` and
+`records.customer.staff.write`:
+
+```ts
+const at = await mp.forRequest(request).staff.customerPass.verify(scanned)
+const card = mp.forRequest(request).staff.customerRecords(at.customerId)('cards')
+const ledger = mp.forRequest(request).staff.customerRecords(at.customerId)('ledger')
+
+// One entry per pass: a second scan of the same QR throws ConflictError.
+await ledger.put(`stamp-${at.passId}`, { at: new Date().toISOString() }, { createOnly: true })
+const current = await card.get('card')
+await card.put('card', { stamps: (current?.data.stamps ?? 0) + 1 }, {
+  ifVersion: current?.version,
+})
+```
+
+- The records are the customer's own: they read them with
+  `me.records(name)` and they go with the customer's erasure. The platform
+  records the staff member as the writer of every write.
+- `createOnly` writes only when the key is free and `ifVersion` only over that
+  version; both throw `ConflictError` otherwise. Read again and retry on a
+  version conflict, so two tills never lose a stamp.
+- Take the customer id from a verified pass, never from the browser. A
+  customer who is not the business's answers `NotFoundError`.
+- Real in test mode, like `me.records`; simulated while the owner previews.
+
+A manager can find a customer who has no QR with them:
+
+```ts
+const found = await mp.forRequest(request).staff.customers.search('Ayşe')
+// [{ id, name, phoneHint: '4567', emailHint: 'a***@example.com' }]
+```
+
+It needs a permission that grants `customers.staff.search`, which counts as a
+manager permission unless it says `level: "staff"`. It answers hints only,
+never a whole phone number or address, and at most 10 matches.
+
+These calls need a platform release that is not live yet.
 
 ## Data access
 
@@ -872,6 +916,12 @@ if (emitted.ignored === 'test') {
   `RateLimitError` with the code `event_quota`, without retrying.
 - Pass `{ idempotencyKey }` as the third argument so a retried emit counts
   once.
+- `mp.events.summary({ events, from?, to? })` counts the app's own customer
+  events per week and the customers behind them (`newCustomers`,
+  `returningCustomers`): the numbers for a section of the owner's report.
+  Counts only, never a customer's rows or another app's events; test rows do
+  not count. At most 26 weeks. Server only, and it needs a platform release
+  that is not live yet.
 - An event may name the field that holds the customer's id (`customer`) and
   the one that holds the portal user who did it (`recordedBy`) in
   `marcapony.json`. The platform then refuses an emit whose customer field is
