@@ -251,10 +251,10 @@ describe('deploy with library items', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  const writeManifest = (libraryItems: unknown) =>
+  const writeManifest = (libraryItems: unknown, extra: Record<string, unknown> = {}) =>
     writeFileSync(
       join(dir, 'marcapony.json'),
-      JSON.stringify({ manifest: 3, app: 'lib-app', build: 'echo build', libraryItems }),
+      JSON.stringify({ manifest: 3, app: 'lib-app', build: 'echo build', libraryItems, ...extra }),
     )
 
   type Deployed = {
@@ -323,6 +323,22 @@ describe('deploy with library items', () => {
     expect(deployed?.assets?.map((asset) => asset.path)).toEqual(['/index.html'])
     const worker = Buffer.from(deployed!.worker.content, 'base64')
     expect(hash).toBe(bundleHashOf(worker, deployed!.assets ?? [], deployed!.libraryFiles))
+  })
+
+  it('keeps library/ out of the public files of a root-serving app that packages it', async () => {
+    const packaging = [
+      { key: 'price-list', title: { tr: 'Fiyat' }, component: 'library/price-list' },
+    ]
+    writeManifest(packaging, { public: { dir: '.' } })
+    const shipped = (await deploy()).deployed?.assets?.map((asset) => asset.path) ?? []
+    expect(shipped).toContain('/dist/client/index.html')
+    expect(shipped.some((path) => path.startsWith('/library/'))).toBe(false)
+  })
+
+  it('leaves library/ public in an app that packages no component', async () => {
+    writeManifest([{ key: 'price-list', title: { tr: 'Fiyat' } }], { public: { dir: '.' } })
+    const shipped = (await deploy()).deployed?.assets?.map((asset) => asset.path) ?? []
+    expect(shipped).toContain('/library/price-list/component.jsx')
   })
 
   it('sends no files for an item the app writes', async () => {

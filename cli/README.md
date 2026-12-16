@@ -568,8 +568,8 @@ the owner's publish, never on its own.
 `marcapony app deploy` checks the items and reads the packaged files before the
 build: every required file is there, under its limit, UTF-8 text, and the JSON
 files parse. It sends them with the deployment, where they count in the
-bundle hash; `library/` is never uploaded as public files, even when the
-public directory contains it. Marcapony lints and compiles every version
+bundle hash. In an app that packages a component, `library/` is never
+uploaded as public files, even when the public directory contains it. Marcapony lints and compiles every version
 before it reaches an account.
 
 ### Sign-in

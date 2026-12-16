@@ -245,7 +245,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     assets = collectAssets(
       assetsPath,
       isManifestV2(config) ? (config.public?.ignore ?? []) : undefined,
-      libraryExclusion(options.cwd, assetsPath),
+      packagesLibrary(config) ? libraryExclusion(options.cwd, assetsPath) : [],
     )
     log(`Uploading the server + ${assets.length} public file(s)`)
   } else {
@@ -607,10 +607,16 @@ function readLibraryFiles(cwd: string, config: MarcaponyConfig): LibraryFilePayl
   )
 }
 
+/** Whether the manifest ships a component under `library/` (an item with `component`). */
+function packagesLibrary(config: MarcaponyConfig): boolean {
+  return (config.libraryItems ?? []).some((item) => item.component !== undefined)
+}
+
 /**
- * `library/` holds component source and is never a public file. When the
- * public directory contains it (a project that serves its root), it is left
- * out; the pattern is relative to the public directory.
+ * In an app that packages library components, `library/` holds their source
+ * and is never a public file. When the public directory contains it (a
+ * project that serves its root), it is left out; the pattern is relative to
+ * the public directory.
  */
 export function libraryExclusion(cwd: string, publicDir: string): string[] {
   const path = relative(publicDir, join(cwd, LIBRARY_DIR))
