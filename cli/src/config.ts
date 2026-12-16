@@ -179,6 +179,13 @@ export interface MarcaponyConfig {
    * deploy gives the app's key. At most 20. Version 3.
    */
   libraryItems?: LibraryItemDeclaration[]
+  /**
+   * What an account fills in when it installs the app from the Hub; each
+   * becomes an environment value. A setting with a `source` is linked to an
+   * account value (business record or site theme) and only overrides it.
+   * Checked by `settingsProblems` (settings.ts). Version 2.
+   */
+  settings?: Array<Record<string, unknown>>
 }
 
 export const CONFIG_FILE = 'marcapony.json'

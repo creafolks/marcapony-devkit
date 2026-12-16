@@ -37,6 +37,7 @@ import {
 } from './library.js'
 import { dashboardProblems } from './dashboard.js'
 import { eventActionProblems } from './events-actions.js'
+import { settingsProblems } from './settings.js'
 import {
   CONFIG_FILE,
   appRenamedLine,
@@ -170,6 +171,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidEventsAndActions(config)
   refuseInvalidBundle(config)
   refuseInvalidLibraryItems(config)
+  refuseInvalidSettings(config)
   refuseInvalidReservationInvites(config)
   const scopesProblem = apiScopesProblem(config)
   if (scopesProblem) {
@@ -609,6 +611,16 @@ function refuseInvalidBundle(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with the install bundle:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `settings` is reported before the build too. */
+function refuseInvalidSettings(config: MarcaponyConfig): void {
+  const problems = settingsProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} under settings:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }
