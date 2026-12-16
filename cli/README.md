@@ -424,10 +424,10 @@ The dashboard shows the account's current value next to the setting.
 | source | setting types | the app reads | scope |
 |---|---|---|---|
 | `business.name` | text | `business.get()` `name` | `business:read` |
-| `business.siteUrl` | url | `siteUrl`; with `sourceLocale`, that language's site root | `business:read` |
+| `business.siteUrl` | url | `siteUrl`; with `sourceLocale`, that language's site root (see below) | `business:read` |
 | `business.logo` | url, image | `logoUrl` | `business:read` |
 | `business.summary` | text, textarea | `summary` in `sourceLocale` (default: the default language) | `business:read` |
-| `theme.primary` | color | `site.theme()` `light.primary`, as `#rrggbb` | `site:read` |
+| `theme.primary` | color | `site.theme()` `light.primary` (`rgb(R G B)`) | `site:read` |
 | `theme.appearance` | select, dropdown, radio (options `light` and `dark`) | `defaultAppearance` | `site:read` |
 | `theme.headingFont` | text | `fonts.heading` | `site:read` |
 | `theme.bodyFont` | text | `fonts.body` | `site:read` |
@@ -435,6 +435,13 @@ The dashboard shows the account's current value next to the setting.
 - A linked setting cannot be `required`, have a `default` or be a `secret`.
 - `sourceLocale` (such as `en`) only goes with `business.siteUrl` and
   `business.summary`.
+- `business.get()` returns the same `siteUrl` for every language. For a
+  `sourceLocale` other than `defaultLocale`, build the language's root as
+  `${siteUrl}/${locale}` when `locales` lists it; the dashboard shows the same
+  address. The default language's root is `siteUrl` itself.
+- A stored `color` setting is `#rrggbb`, while the theme's colours arrive as
+  `rgb(R G B)`; both are valid CSS colours. The dashboard shows the theme
+  colour as `#rrggbb`.
 - Resolve the value in the app in this order: the setting, then the account
   value, then your own default. Without the scope the account value reads as
   nothing, so the app falls back to its default.
