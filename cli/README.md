@@ -545,10 +545,19 @@ the owner's publish, never on its own.
 - **An item the app writes** (no `component`) is filled in per account by the
   app's server with `mp.libraryItems.write(key, { sourceJsx, sourceCss,
   inputs, previewInputs })` from `marcapony-sdk`. Declaring one gives the
-  app's key the `library:write` permission on the next deploy. The write works
-  from the server of an account-wide app on its primary environment, once the
-  owner has applied the app's items on the app page. Until the first write the
-  item is a placeholder that shows nothing on the live site.
+  app's key the `library:write` permission on the next deploy. For an app of
+  the account's own, a deploy of the primary environment also reserves every
+  new key as an item in the business library, and prints the keys it
+  reserved; there is no separate step. If reserving fails, the deploy still
+  goes live and prints a warning, and "Apply" on the app page retries it. The
+  write works from the server of an account-wide app on its primary
+  environment. Until the first write the item is a placeholder that the owner
+  can already place and that shows nothing on the live site.
+- **In test mode** a write is applied for real: the item gets the version and
+  the drafts of the sections placed from it are updated, so you see the
+  component in the page builder. It never goes live on its own, and the
+  dashboard marks the item as written in test mode until a live-mode write
+  replaces it.
 - **A packaged item** (`"component": "library/<key>"`) ships with the app.
   Only a Marcapony listing may package one; for an app of your own the
   platform refuses `component` before the build, because its items are

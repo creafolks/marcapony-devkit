@@ -18,6 +18,7 @@ import {
   type DeploymentSource,
   type DeployNotice,
   type DeploymentView,
+  type LibraryItemsReservation,
   type SourceHead,
 } from './api.js'
 import {
@@ -317,6 +318,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   // A poll answers with the deployment alone; what the deploy said comes from its own answer.
   const warnings = deployment.warnings ?? []
   const notices = deployment.notices ?? []
+  const answeredLibrary = deployment.libraryItems
   if (notices.some((notice) => notice.kind === 'cli_update')) noteServerCliNotice()
 
   const sleep = options.sleep ?? defaultSleep
@@ -365,6 +367,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     log(`Live (deployment ${deployment.id})`)
   }
   if (deployment.testMode === true) log(TEST_MODE_NOTICE)
+  for (const line of libraryItemsLines(deployment.libraryItems ?? answeredLibrary)) log(line)
   if (options.checkKeyExpiry) {
     await warnIfKeyExpiring(apiRoot, apiKey, fetchImpl, log, options.now?.() ?? new Date())
   }
@@ -605,6 +608,27 @@ function readLibraryFiles(cwd: string, config: MarcaponyConfig): LibraryFilePayl
     `The library components have ${problems.length === 1 ? 'a problem' : 'problems'}:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
+}
+
+/**
+ * What a deploy says about the library items it reserved: the new keys, and
+ * a warning when reserving failed. Nothing when the platform sent no report.
+ */
+export function libraryItemsLines(report: LibraryItemsReservation | null | undefined): string[] {
+  if (!report || typeof report !== 'object') return []
+  const lines: string[] = []
+  const reserved = Array.isArray(report.reserved) ? report.reserved : []
+  if (reserved.length > 0) {
+    lines.push(
+      `Library items reserved: ${reserved.join(', ')}. The owner can place them now; they show on the site once the app writes a version.`,
+    )
+  }
+  if (report.failed) {
+    lines.push(
+      `Warning: the deploy went live, but its library items could not be reserved (${report.failed.code}: ${report.failed.message}). Retry with "Apply" on the app page in the dashboard.`,
+    )
+  }
+  return lines
 }
 
 /** Whether the manifest ships a component under `library/` (an item with `component`). */

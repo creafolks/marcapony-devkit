@@ -981,7 +981,11 @@ try {
   failedPlacements }`. The version reaches the drafts of every section placed
   from the item; the live site changes when the owner publishes. Sending the
   component the item already holds changes nothing (`unchanged: true`). In
-  test mode the write is simulated (`simulated: true`).
+  test mode the write is applied for real, unlike other test-mode writes:
+  the item and the drafts of its placed sections get the version, so you can
+  see it in the page builder, and the answer carries `testMode: true`. A
+  test-mode version never goes live on its own; the dashboard marks it until
+  a live-mode write replaces it.
 - **Refusals.** A refused version leaves the item as it was.
   `ValidationError` (422 `validation_failed`): the lint, the AST check or the
   inputs, with the finding in `details` (`lint`, `ast`, `inputs` or
@@ -991,8 +995,9 @@ try {
   field or a select option that a placed section fills (`incompatible`), or
   adds an input without a default `value` (`withoutDefault`); keep the old
   keys and add new ones instead. `PackageItemError` (409 `package_item`): the
-  item ships with the app's releases. `NotFoundError`: the account holds no
-  item with this key yet (the owner applies the app's items on the app page).
+  item ships with the app's releases. `NotFoundError`: the key is not
+  declared in the app's live `marcapony.json`, or its item was removed (deploy
+  again, or use "Apply" on the app page to recreate it).
   `RateLimitError`: more than 10 writes per item or 60 per account in an
   hour.
 - **Who.** The `library:write` permission, which a deploy that declares an

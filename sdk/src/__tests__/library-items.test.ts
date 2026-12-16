@@ -117,6 +117,13 @@ describe('libraryItems.write', () => {
     expect(result.simulated).toBe(true)
   })
 
+  it('answers a real write in test mode with testMode', async () => {
+    const { mp } = client([{ body: { data: { ...written, testMode: true } } }])
+    const result = await mp.libraryItems.write('price-list', input)
+    expect(result.simulated).toBeUndefined()
+    if (!result.simulated) expect(result.testMode).toBe(true)
+  })
+
   it('raises a failed compile with its diagnostics', async () => {
     const { mp } = client([
       failure(422, 'compile_failed', {

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { collectAssets } from '../assets'
-import { bundleHashOf, libraryExclusion, runDeployDetailed } from '../deploy'
+import { bundleHashOf, libraryExclusion, libraryItemsLines, runDeployDetailed } from '../deploy'
 import {
   collectLibraryFiles,
   inputsFileProblem,
@@ -264,9 +264,14 @@ describe('deploy with library items', () => {
     manifest?: { libraryItems?: unknown }
   }
 
-  async function deploy(): Promise<{ deployed: Deployed | undefined; hash: string | undefined }> {
+  async function deploy(answer: Record<string, unknown> = {}): Promise<{
+    deployed: Deployed | undefined
+    hash: string | undefined
+    logs: string[]
+  }> {
     let deployed: Deployed | undefined
     let hash: string | undefined
+    const logs: string[] = []
     const ok = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), {
         status,
@@ -292,7 +297,10 @@ describe('deploy with library items', () => {
       }
       if (u.endsWith('/ext/v1/deployments')) {
         deployed = JSON.parse(String(init?.body))
-        return ok({ data: { id: 'dep-1', status: 'live', hostname: null, error: null } }, 201)
+        return ok(
+          { data: { id: 'dep-1', status: 'live', hostname: null, error: null, ...answer } },
+          201,
+        )
       }
       throw new Error(`unexpected request ${u}`)
     }) as typeof fetch
@@ -302,13 +310,13 @@ describe('deploy with library items', () => {
       env: { MARCAPONY_API_KEY: 'mpk_test' },
       fetchImpl: impl,
       runBuild: () => {},
-      log: () => {},
+      log: (line) => logs.push(line),
       pushSourceImpl: async (o) => {
         hash = o.bundleHash
         return 'c'.repeat(40)
       },
     })
-    return { deployed, hash }
+    return { deployed, hash, logs }
   }
 
   it('sends the packaged files and hashes them into the bundle', async () => {
@@ -341,6 +349,15 @@ describe('deploy with library items', () => {
     expect(shipped).toContain('/library/price-list/component.jsx')
   })
 
+  it('prints the items the deploy reserved, and nothing when it says nothing', async () => {
+    writeManifest([{ key: 'price-list', title: { tr: 'Fiyat' } }])
+    const reported = await deploy({ libraryItems: { reserved: ['price-list'], failed: null } })
+    const line = reported.logs.find((entry) => entry.startsWith('Library items reserved'))
+    expect(line).toStartWith('Library items reserved: price-list.')
+    const silent = await deploy()
+    expect(silent.logs.some((line) => line.includes('Library items'))).toBe(false)
+  })
+
   it('sends no files for an item the app writes', async () => {
     writeManifest([{ key: 'price-list', title: { tr: 'Fiyat' } }])
     const { deployed } = await deploy()
@@ -356,6 +373,27 @@ describe('deploy with library items', () => {
   it('stops on a manifest mistake', async () => {
     writeManifest([{ key: 'price-list', title: { tr: 'Fiyat' }, component: 'library/other' }])
     await expect(deploy()).rejects.toThrow('libraryItems[0].component is "library/price-list"')
+  })
+})
+
+describe('libraryItemsLines', () => {
+  it('names the reserved keys and warns on a failed reservation', () => {
+    expect(libraryItemsLines({ reserved: ['price-list', 'menu'], failed: null })).toEqual([
+      'Library items reserved: price-list, menu. The owner can place them now; they show on the site once the app writes a version.',
+    ])
+    const lines = libraryItemsLines({
+      reserved: [],
+      failed: { code: 'service_unavailable', message: 'try again' },
+    })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toStartWith('Warning: the deploy went live')
+    expect(lines[0]).toContain('service_unavailable: try again')
+  })
+
+  it('prints nothing without a report or without news', () => {
+    expect(libraryItemsLines(undefined)).toEqual([])
+    expect(libraryItemsLines(null)).toEqual([])
+    expect(libraryItemsLines({ reserved: [], failed: null })).toEqual([])
   })
 })
 

@@ -57,6 +57,12 @@ export interface LibraryItemWrite {
   /** Placed sections whose drafts got the version. */
   sectionsUpdated: number
   failedPlacements: FailedPlacement[]
+  /**
+   * True when the app wrote in test mode. The version is real and reached
+   * the drafts, but it never goes live on its own, and the dashboard marks
+   * the item until a live-mode write replaces it.
+   */
+  testMode?: boolean
 }
 
 /** An input a placed section fills that the refused version removes or changes. */
