@@ -126,6 +126,35 @@ describe('bundleProblems', () => {
     ])
   })
 
+  it('refuses a fixed address param with a default or not required, and accepts a typed one', () => {
+    const run = (param: Record<string, unknown>): string[] => {
+      const base = manifest()
+      const template = (base.automationTemplates as Array<Record<string, unknown>>)[0] as Record<
+        string,
+        unknown
+      >
+      template.commercial = false
+      template.params = [param]
+      template.rule = {
+        name: { tr: 'x' },
+        trigger: { type: 'event', events: ['order.paid'] },
+        actions: [
+          {
+            type: 'send_email',
+            config: { emailTemplate: 'win-back', to: 'fixed', address: '{{params.notifyTo}}' },
+          },
+        ],
+      }
+      return bundleProblems(base)
+    }
+    const label = { tr: 'Adres' }
+    expect(
+      run({ name: 'notifyTo', type: 'text', required: true, default: 'dev@example.com', label }),
+    ).toHaveLength(1)
+    expect(run({ name: 'notifyTo', type: 'text', label })).toHaveLength(1)
+    expect(run({ name: 'notifyTo', type: 'text', required: true, label })).toEqual([])
+  })
+
   it('refuses an action the app does not declare and an appId', () => {
     const base = manifest()
     const template = (base.automationTemplates as Array<Record<string, unknown>>)[0] as Record<
