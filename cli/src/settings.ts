@@ -194,7 +194,10 @@ function optionProblems(setting: Entry, at: string): string[] {
     } else if (type === 'checkbox' && value.includes(',')) {
       problems.push(`${here}.value: a checkbox option value may not contain a comma`)
     }
-    if (values.has(value)) problems.push(`${here}.value repeats another option's value`)
+    // The platform still reads a select with a repeated value, as it always did.
+    if (type !== 'select' && values.has(value)) {
+      problems.push(`${here}.value repeats another option's value`)
+    }
     values.add(value)
     problems.push(...localizedProblems(option.label, `${here}.label`, 120))
   })
