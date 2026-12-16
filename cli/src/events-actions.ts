@@ -357,7 +357,7 @@ export function eventActionProblems(config: {
   permissions?: unknown
 }): string[] {
   // The first format has no place for these fields: a deploy would leave them out.
-  if (config.manifest !== 2) {
+  if (config.manifest !== 2 && config.manifest !== 3) {
     return (['events', 'actions', 'actionsPath'] as const)
       .filter((field) => config[field] !== undefined)
       .map((field) => `${field} needs "manifest": 2`)

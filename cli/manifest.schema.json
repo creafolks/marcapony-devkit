@@ -7,7 +7,10 @@
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
-    "manifest": { "const": 2, "description": "The format version." },
+    "manifest": {
+      "enum": [2, 3],
+      "description": "The format version. 3 adds segments, emailTemplates and automationTemplates."
+    },
     "app": { "type": "string", "description": "The app slug. Written by `marcapony app link`." },
     "build": { "type": "string", "description": "The build command, run before every deploy." },
     "server": {
@@ -367,6 +370,24 @@
         }
       }
     },
+    "segments": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Customer segment presets the owner can install from the app, alone or with an automation template. Version 3.",
+      "items": { "$ref": "#/$defs/segmentPreset" }
+    },
+    "emailTemplates": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "E-mail templates the app's automation templates send. Installed into the account's e-mail templates. Version 3.",
+      "items": { "$ref": "#/$defs/emailTemplate" }
+    },
+    "automationTemplates": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Ready-made automation rules the owner installs from the app as paused drafts. Version 3.",
+      "items": { "$ref": "#/$defs/automationTemplate" }
+    },
     "actionsPath": {
       "type": "string",
       "pattern": "^(?!/_marcapony(/|$))(/[A-Za-z0-9_-]+)+$",
@@ -436,6 +457,177 @@
                 }
               }
             }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "manifest": { "const": 2 } } },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["segments"] },
+            { "required": ["emailTemplates"] },
+            { "required": ["automationTemplates"] }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "localizedText": {
+      "type": "object",
+      "required": ["tr"],
+      "additionalProperties": false,
+      "properties": {
+        "tr": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "bundleKey": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$" },
+    "params": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "What the owner fills in at install. Read in the bodies as {{params.<name>}}.",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]{0,39}$" },
+          "type": { "enum": ["text", "textarea", "number", "toggle", "select"] },
+          "label": { "$ref": "#/$defs/localizedText" },
+          "help": { "$ref": "#/$defs/localizedText" },
+          "required": { "type": "boolean" },
+          "default": { "type": ["string", "number", "boolean"] },
+          "min": { "type": "number", "description": "number only." },
+          "max": { "type": "number", "description": "number only." },
+          "integer": { "type": "boolean", "description": "number only." },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "text (at most 500, default 300) and textarea (default 2000) only."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "Required on a select, not allowed on other types.",
+            "items": {
+              "type": "object",
+              "required": ["value", "label"],
+              "additionalProperties": false,
+              "properties": {
+                "value": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "label": { "$ref": "#/$defs/localizedText" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "segmentPreset": {
+      "type": "object",
+      "required": ["key", "name", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/bundleKey" },
+        "name": { "$ref": "#/$defs/localizedText" },
+        "description": { "$ref": "#/$defs/localizedText" },
+        "params": { "$ref": "#/$defs/params" },
+        "rules": {
+          "type": "object",
+          "required": ["match", "conditions"],
+          "description": "The customer segment rules: { match: all | any, conditions: [{ field, op, value }] }. A value may be {{params.<name>}}.",
+          "properties": {
+            "match": { "enum": ["all", "any"] },
+            "conditions": { "type": "array", "minItems": 1, "maxItems": 10 }
+          }
+        }
+      }
+    },
+    "emailTemplate": {
+      "type": "object",
+      "required": ["key", "name", "versions"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/bundleKey" },
+        "name": { "$ref": "#/$defs/localizedText" },
+        "versions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["locale", "subject", "html"],
+            "additionalProperties": false,
+            "properties": {
+              "locale": { "type": "string", "pattern": "^[a-z]{2}(-[a-z]{2})?$" },
+              "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "previewText": { "type": "string", "maxLength": 200 },
+              "html": { "type": "string", "minLength": 1, "maxLength": 100000 }
+            }
+          }
+        }
+      }
+    },
+    "automationTemplate": {
+      "type": "object",
+      "required": ["key", "title", "rule"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "$ref": "#/$defs/bundleKey" },
+        "title": { "$ref": "#/$defs/localizedText" },
+        "description": { "$ref": "#/$defs/localizedText" },
+        "params": { "$ref": "#/$defs/params" },
+        "requires": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "business": {
+              "type": "array",
+              "items": { "enum": ["googleReviewUrl"] },
+              "description": "Business record fields the rule needs; the install form asks for a missing one."
+            },
+            "capabilities": {
+              "type": "array",
+              "items": { "enum": ["visit_source"] },
+              "description": "Platform facts the rule needs; without one the template is unavailable."
+            }
+          }
+        },
+        "commercial": {
+          "type": "boolean",
+          "description": "The rule sends commercial messages: it mails the contact, prints {{optOutUrl}} in every version, and reaches only consented people."
+        },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/bundleKey" } },
+        "emailTemplates": { "type": "array", "items": { "$ref": "#/$defs/bundleKey" } },
+        "rule": {
+          "type": "object",
+          "required": ["name", "trigger", "actions"],
+          "additionalProperties": false,
+          "description": "An automation rule. A segment.entered trigger names a segment by key (segment), app events are listed by name (appEvents), send_email names an e-mail template by key (emailTemplate) and run_app_action leaves out appId.",
+          "properties": {
+            "name": { "$ref": "#/$defs/localizedText" },
+            "trigger": { "type": "object", "required": ["type"] },
+            "conditions": { "type": ["object", "null"] },
+            "actions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                  "type": {
+                    "enum": ["send_email", "notify", "wait", "continue_if", "run_app_action"]
+                  }
+                }
+              }
+            },
+            "maxRunsPerDay": { "type": "integer", "minimum": 1 }
           }
         }
       }

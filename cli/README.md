@@ -404,7 +404,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 
 | Field                | Required | Meaning                                                                         |
 | -------------------- | -------- | ------------------------------------------------------------------------------- |
-| `manifest`           | yes      | The format version, `2`                                                         |
+| `manifest`           | yes      | The format version, `2` or `3` (`3` adds the install bundle below)              |
 | `app`                | yes      | App slug issued by the platform (written by `link`)                             |
 | `build`              | yes      | Build command run before every deploy                                           |
 | `server`             | no       | The built server module (default `dist/server/index.js`), exporting `{ fetch }` |
@@ -427,9 +427,100 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `events`             | no       | What the app can say happened, for the owner's automations; see "Events and actions" |
 | `actions`            | no       | What the app can be asked to do; see "Events and actions"                       |
 | `actionsPath`        | no       | Where the platform sends action calls (default `/_actions`)                     |
+| `segments`           | no       | Version 3: customer segment presets the owner can install; see "Automation templates" |
+| `emailTemplates`     | no       | Version 3: e-mail templates the app's automation templates send                 |
+| `automationTemplates`| no       | Version 3: ready-made automation rules the owner installs as drafts; see "Automation templates" |
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
+
+### Automation templates
+
+Version 3 of `marcapony.json` lets an app offer ready-made automation rules.
+The owner installs one from the automations page; the install creates the rule
+as a paused draft, together with the customer segments and e-mail templates it
+names, and nothing is sent until the owner turns the rule on. A deploy only
+stores the templates with the version: it never creates anything in the
+account. `npx marcapony app migrate-config` moves a version 2 file to version 3.
+
+```json
+{
+  "manifest": 3,
+  "segments": [
+    {
+      "key": "lapsed-customers",
+      "name": { "tr": "Uzun süredir gelmeyenler", "en": "Lapsed customers" },
+      "params": [
+        { "name": "lapseDays", "type": "number", "integer": true, "min": 7, "default": 21, "label": { "tr": "Gün", "en": "Days" } }
+      ],
+      "rules": {
+        "match": "all",
+        "conditions": [
+          { "field": "lastVisitAt", "op": "notWithinDays", "value": "{{params.lapseDays}}" },
+          { "field": "marketingConsent", "op": "eq", "value": true }
+        ]
+      }
+    }
+  ],
+  "emailTemplates": [
+    {
+      "key": "win-back",
+      "name": { "tr": "Geri kazanma", "en": "Win-back" },
+      "versions": [
+        { "locale": "tr", "subject": "Sizi özledik", "html": "<p>{{params.offerText}}</p><p><a href=\"{{optOutUrl}}\">Bu e-postaları almak istemiyorum</a></p>" }
+      ]
+    }
+  ],
+  "automationTemplates": [
+    {
+      "key": "win-back",
+      "title": { "tr": "Geri kazanma", "en": "Win-back" },
+      "commercial": true,
+      "requires": { "capabilities": ["visit_source"] },
+      "params": [
+        { "name": "lapseDays", "type": "number", "integer": true, "min": 7, "default": 21, "label": { "tr": "Gün", "en": "Days" } },
+        { "name": "offerText", "type": "text", "label": { "tr": "Teklif", "en": "Offer" } }
+      ],
+      "segments": ["lapsed-customers"],
+      "emailTemplates": ["win-back"],
+      "rule": {
+        "name": { "tr": "{{params.lapseDays}} gün gelmeyenlere teklif", "en": "Offer after {{params.lapseDays}} days" },
+        "trigger": { "type": "event", "events": ["segment.entered"], "segment": "lapsed-customers" },
+        "actions": [{ "type": "send_email", "config": { "emailTemplate": "win-back", "to": "contact" } }]
+      }
+    }
+  ]
+}
+```
+
+- **Parameters** (`params`) are what the owner fills in at install: `text`,
+  `textarea`, `number`, `toggle` or `select`, with a label and an optional
+  default. A body reads one as `{{params.<name>}}`. In e-mail HTML the value is
+  escaped; a text value may not contain `{` or `}`.
+- **The rule** is an automation rule, with four differences: its name is
+  localized, a `segment.entered` trigger names a segment by `segment` key, the
+  app's own events are listed by name in `appEvents`, and `send_email` names an
+  e-mail template by `emailTemplate` key. `run_app_action` calls the app's own
+  actions and leaves out `appId`. The steps are `send_email`, `notify`, `wait`,
+  `continue_if` and `run_app_action`.
+  A mail goes to the contact, the business, or a fixed `address` that is
+  exactly one required text param without a default, so the owner types it;
+  attachments, protected step outputs and coupons are not available.
+- **`requires`** names what the rule needs: `business: ["googleReviewUrl"]`
+  (the install form asks for it) and `capabilities: ["visit_source"]` (bookings
+  or an app that records visits; without it the template is unavailable).
+- **`commercial: true`** marks a commercial message. The rule then starts on
+  an event that names a person, mails that person (`"to": "contact"`), and
+  every version of the mail prints `{{optOutUrl}}`. It reaches only people who
+  agreed to receive the business's e-mails, and the owner cannot switch the
+  flag off.
+- Installed rules, segments and e-mail templates count against the package
+  like ones the owner makes. Uninstalling the app pauses its rules and removes
+  what nothing else uses.
+
+`marcapony app deploy` checks the keys, the placeholders and the commercial
+rules before the build; Marcapony checks the rule itself at deploy and again at
+install.
 
 ### Sign-in
 

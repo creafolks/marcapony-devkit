@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CliError, EXIT } from './api.js'
 import {
+  NEWEST_MANIFEST,
   NEWEST_RUNTIME,
   SCHEMA_REF,
   isManifestV2,
@@ -105,7 +106,26 @@ export function migrateConfig(cwd: string, v1: MarcaponyConfig): MigrateResult {
   return { config: v2, changes, notes }
 }
 
-/** `marcapony app migrate-config`: rewrite marcapony.json to version 2 and print what changed. */
+/**
+ * A version 2 manifest as version 3. Version 3 only adds fields (the install
+ * bundle: `segments`, `emailTemplates`, `automationTemplates`), so nothing
+ * else changes. Pure.
+ */
+export function migrateToV3(v2: MarcaponyConfig): MigrateResult {
+  return {
+    config: { ...v2, manifest: 3 },
+    changes: [
+      'manifest 2 -> 3: segments, emailTemplates and automationTemplates can now be declared',
+    ],
+    notes: [],
+  }
+}
+
+/**
+ * `marcapony app migrate-config`: rewrite marcapony.json to the next version
+ * and print what changed. A first-format file moves to version 2; a version 2
+ * file moves to version 3.
+ */
 export function runMigrateConfig(options: {
   cwd: string
   log?: (m: string) => void
@@ -117,9 +137,16 @@ export function runMigrateConfig(options: {
       exitCode: EXIT.notLinked,
     })
   }
-  if (isManifestV2(config)) {
-    log('marcapony.json is already version 2.')
+  if (config.manifest === NEWEST_MANIFEST) {
+    log(`marcapony.json is already version ${NEWEST_MANIFEST}.`)
     return { config, changes: [], notes: [] }
+  }
+  if (isManifestV2(config)) {
+    const result = migrateToV3(config)
+    writeConfig(options.cwd, result.config)
+    log('marcapony.json moved to version 3:')
+    for (const c of result.changes) log(`  ${c}`)
+    return result
   }
   const result = migrateConfig(options.cwd, config)
   writeConfig(options.cwd, result.config)

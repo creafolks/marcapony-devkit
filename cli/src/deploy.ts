@@ -26,6 +26,7 @@ import {
   inlineSharedProblem,
 } from './collections.js'
 import { signInProblems } from './sign-in.js'
+import { bundleProblems } from './bundle.js'
 import { dashboardProblems } from './dashboard.js'
 import { eventActionProblems } from './events-actions.js'
 import {
@@ -158,6 +159,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidSignIn(config)
   refuseInvalidDashboard(config)
   refuseInvalidEventsAndActions(config)
+  refuseInvalidBundle(config)
   refuseInvalidReservationInvites(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
@@ -552,6 +554,16 @@ function refuseInvalidEventsAndActions(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with events and actions:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `segments`, `emailTemplates` or `automationTemplates` is reported before the build too. */
+function refuseInvalidBundle(config: MarcaponyConfig): void {
+  const problems = bundleProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with the install bundle:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }
