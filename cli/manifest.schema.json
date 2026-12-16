@@ -9,7 +9,7 @@
     "$schema": { "type": "string" },
     "manifest": {
       "enum": [2, 3],
-      "description": "The format version. 3 adds segments, emailTemplates and automationTemplates."
+      "description": "The format version. 3 adds segments, emailTemplates, automationTemplates and libraryItems."
     },
     "app": { "type": "string", "description": "The app slug. Written by `marcapony app link`." },
     "build": { "type": "string", "description": "The build command, run before every deploy." },
@@ -388,6 +388,12 @@
       "description": "Ready-made automation rules the owner installs from the app as paused drafts. Version 3.",
       "items": { "$ref": "#/$defs/automationTemplate" }
     },
+    "libraryItems": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "Components the app contributes to the account's business library; the owner places them on pages. Keys are unique. With component, the app ships it under library/<key>/ (component.jsx, component.css, inputs.json, optional preview.json; Marcapony listings only). Without it, the app's server writes it per account with mp.libraryItems.write(), and the deploy gives the app's key the library:write permission. Version 3.",
+      "items": { "$ref": "#/$defs/libraryItem" }
+    },
     "actionsPath": {
       "type": "string",
       "pattern": "^(?!/_marcapony(/|$))(/[A-Za-z0-9_-]+)+$",
@@ -470,7 +476,8 @@
           "anyOf": [
             { "required": ["segments"] },
             { "required": ["emailTemplates"] },
-            { "required": ["automationTemplates"] }
+            { "required": ["automationTemplates"] },
+            { "required": ["libraryItems"] }
           ]
         }
       }
@@ -487,6 +494,34 @@
       }
     },
     "bundleKey": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$" },
+    "libraryItem": {
+      "type": "object",
+      "required": ["key", "title"],
+      "additionalProperties": false,
+      "dependentRequired": { "previewInputs": ["component"] },
+      "properties": {
+        "key": { "$ref": "#/$defs/bundleKey" },
+        "title": {
+          "type": "object",
+          "required": ["tr"],
+          "additionalProperties": false,
+          "properties": {
+            "tr": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "en": { "type": "string", "minLength": 1, "maxLength": 120 }
+          }
+        },
+        "component": {
+          "type": "string",
+          "pattern": "^library/[a-z][a-z0-9-]{0,47}$",
+          "description": "library/<key>, the folder of the item's key. Leave it out when the app writes the item per account."
+        },
+        "previewInputs": {
+          "type": "string",
+          "pattern": "^library/[a-z][a-z0-9-]{0,47}/preview\\.json$",
+          "description": "library/<key>/preview.json: input values for the library thumbnail. Only with component."
+        }
+      }
+    },
     "params": {
       "type": "array",
       "maxItems": 10,

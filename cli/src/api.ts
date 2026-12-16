@@ -65,6 +65,12 @@ export interface DeploymentRequest {
   compatibilityFlags?: string[]
   vars?: Record<string, string>
   assets?: Array<{ path: string; content: string; contentType: string }>
+  /**
+   * The packaged components of a version 3 manifest's `libraryItems`:
+   * `library/<key>/<file>` with the file's UTF-8 text. Stored with the
+   * deployment and part of its bundle hash; never served as public files.
+   */
+  libraryFiles?: Array<{ path: string; content: string }>
   assetsConfig?: Record<string, unknown>
   placement?: 'portal' | 'public' | 'dashboard'
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'

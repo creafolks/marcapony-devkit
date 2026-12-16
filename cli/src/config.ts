@@ -8,6 +8,7 @@ import type {
   EmailTemplateDeclaration,
   SegmentPresetDeclaration,
 } from './bundle.js'
+import type { LibraryItemDeclaration } from './library.js'
 
 /**
  * `marcapony.json` — the project's link to its Marcapony app. Written by
@@ -20,7 +21,7 @@ export interface MarcaponyConfig {
   /**
    * The format version: 2 or 3, or absent for the first format. Version 3 is
    * version 2 plus the install bundle (`segments`, `emailTemplates`,
-   * `automationTemplates`).
+   * `automationTemplates`) and `libraryItems`.
    */
   manifest?: 2 | 3
   /** App slug, as issued by the platform. */
@@ -155,6 +156,14 @@ export interface MarcaponyConfig {
    * drafts, with their segments and e-mail templates. At most 10. Version 3.
    */
   automationTemplates?: AutomationTemplateDeclaration[]
+  /**
+   * Components the app contributes to the account's business library. With
+   * `component` the app ships it under `library/<key>/` (Marcapony listings);
+   * without it the app's server writes it per account with
+   * `mp.libraryItems.write()`, which needs the `library:write` permission the
+   * deploy gives the app's key. At most 20. Version 3.
+   */
+  libraryItems?: LibraryItemDeclaration[]
 }
 
 export const CONFIG_FILE = 'marcapony.json'
