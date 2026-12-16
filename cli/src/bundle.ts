@@ -75,7 +75,38 @@ const KEY = /^[a-z][a-z0-9-]{0,47}$/
 const PARAM_NAME = /^[a-z][A-Za-z0-9]{0,39}$/
 const PARAM_TYPES = ['text', 'textarea', 'number', 'toggle', 'select']
 const PLACEHOLDER = /\{\{\s*params\.([A-Za-z0-9]+)\s*\}\}/g
-const OPT_OUT = /\{\{\{?\s*([a-z]+\.)?optOutUrl\s*\}?\}\}/
+const WHOLE_PARAM = /^\{\{\s*params\.([A-Za-z0-9]+)\s*\}\}$/
+/** The send_email switches a template may not set. */
+const REFUSED_SEND_EMAIL_FIELDS = [
+  'attachFormFiles',
+  'attachFormFilesDespiteProtection',
+  'includeProtectedStepOutputs',
+  'coupon',
+]
+/** Triggers with an opt-out variable of their own. */
+const TRIGGER_OPT_OUT: Record<string, string> = {
+  'checkout.abandoned': 'checkout.optOutUrl',
+  'reservation.after_end': 'reservation.optOutUrl',
+  'visit.recorded': 'visit.optOutUrl',
+  'segment.entered': 'segment.optOutUrl',
+}
+
+/**
+ * The opt-out variables a commercial mail may print on these events:
+ * `optOutUrl` always, and a trigger's own variable when every event shares it.
+ */
+function acceptedOptOutVariables(events: unknown): string[] {
+  const list = Array.isArray(events) ? events.map(String) : []
+  const own = new Set(list.map((event) => TRIGGER_OPT_OUT[event] ?? null))
+  const [shared] = [...own]
+  return own.size === 1 && shared ? ['optOutUrl', shared] : ['optOutUrl']
+}
+
+function printsAny(html: string, variables: string[]): boolean {
+  return variables.some((variable) =>
+    new RegExp(`\\{\\{\\{?\\s*${variable.replace('.', '\\.')}\\s*\\}?\\}\\}`).test(html),
+  )
+}
 const TEMPLATE_STEPS = ['send_email', 'notify', 'wait', 'continue_if', 'run_app_action']
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -294,6 +325,27 @@ export function bundleProblems(config: {
       }
       const actionConfig = isObject(action.config) ? action.config : {}
       if (action.type === 'send_email') {
+        if (actionConfig.to === 'fixed') {
+          const whole =
+            typeof actionConfig.address === 'string'
+              ? actionConfig.address.match(WHOLE_PARAM)
+              : null
+          const param = whole
+            ? (Array.isArray(template.params) ? template.params : [])
+                .filter(isObject)
+                .find((entry) => entry.name === whole[1])
+            : undefined
+          if (param?.type !== 'text') {
+            problems.push(
+              `${here}.config.address is exactly one {{params.<name>}} of a text param, so the owner types it`,
+            )
+          }
+        }
+        for (const field of REFUSED_SEND_EMAIL_FIELDS) {
+          if (field in actionConfig) {
+            problems.push(`${here}.config.${field} is not available in a template`)
+          }
+        }
         const key = actionConfig.emailTemplate
         if (typeof key !== 'string' || !listedEmails.includes(key)) {
           problems.push(`${here}.config.emailTemplate names one of the template's emailTemplates`)
@@ -301,8 +353,9 @@ export function bundleProblems(config: {
           mailsContact = true
           const email = emailByKey.get(key)
           const versions = email && Array.isArray(email.versions) ? email.versions : []
+          const accepted = acceptedOptOutVariables(trigger.events)
           const printsOptOut = versions.every(
-            (version) => isObject(version) && OPT_OUT.test(String(version.html ?? '')),
+            (version) => isObject(version) && printsAny(String(version.html ?? ''), accepted),
           )
           if (template.commercial === true && !printsOptOut) {
             problems.push(

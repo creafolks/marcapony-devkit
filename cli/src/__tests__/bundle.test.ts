@@ -87,6 +87,45 @@ describe('bundleProblems', () => {
     expect(bundleProblems(base).some((line) => line.includes('{{optOutUrl}}'))).toBe(true)
   })
 
+  it("refuses a trigger's opt-out variable on a rule whose events do not share it", () => {
+    const base = manifest()
+    const email = (base.emailTemplates as Array<{ versions: Array<{ html: string }> }>)[0] as {
+      versions: Array<{ html: string }>
+    }
+    email.versions = [{ html: '<a href="{{visit.optOutUrl}}">x</a>' }]
+    expect(bundleProblems(base).some((line) => line.includes('{{optOutUrl}}'))).toBe(true)
+    email.versions = [{ html: '<a href="{{segment.optOutUrl}}">x</a>' }]
+    expect(bundleProblems(base)).toEqual([])
+  })
+
+  it('refuses a fixed address the developer picks and the sealed switches', () => {
+    const base = manifest()
+    const template = (base.automationTemplates as Array<Record<string, unknown>>)[0] as Record<
+      string,
+      unknown
+    >
+    template.commercial = false
+    template.rule = {
+      name: { tr: 'x' },
+      trigger: { type: 'event', events: ['order.paid'] },
+      actions: [
+        {
+          type: 'send_email',
+          config: {
+            emailTemplate: 'win-back',
+            to: 'fixed',
+            address: 'dev@example.com',
+            coupon: {},
+          },
+        },
+      ],
+    }
+    expect(bundleProblems(base)).toEqual([
+      'automationTemplates[0].rule.actions[0].config.address is exactly one {{params.<name>}} of a text param, so the owner types it',
+      'automationTemplates[0].rule.actions[0].config.coupon is not available in a template',
+    ])
+  })
+
   it('refuses an action the app does not declare and an appId', () => {
     const base = manifest()
     const template = (base.automationTemplates as Array<Record<string, unknown>>)[0] as Record<

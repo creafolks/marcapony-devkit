@@ -476,6 +476,7 @@ account. `npx marcapony app migrate-config` moves a version 2 file to version 3.
       "key": "win-back",
       "title": { "tr": "Geri kazanma", "en": "Win-back" },
       "commercial": true,
+      "requires": { "capabilities": ["visit_source"] },
       "params": [
         { "name": "lapseDays", "type": "number", "integer": true, "min": 7, "default": 21, "label": { "tr": "Gün", "en": "Days" } },
         { "name": "offerText", "type": "text", "label": { "tr": "Teklif", "en": "Offer" } }
@@ -502,6 +503,9 @@ account. `npx marcapony app migrate-config` moves a version 2 file to version 3.
   e-mail template by `emailTemplate` key. `run_app_action` calls the app's own
   actions and leaves out `appId`. The steps are `send_email`, `notify`, `wait`,
   `continue_if` and `run_app_action`.
+  A mail goes to the contact, the business, or a fixed `address` that is
+  exactly one text param, so the owner types it; attachments, protected step
+  outputs and coupons are not available.
 - **`requires`** names what the rule needs: `business: ["googleReviewUrl"]`
   (the install form asks for it) and `capabilities: ["visit_source"]` (bookings
   or an app that records visits; without it the template is unavailable).
