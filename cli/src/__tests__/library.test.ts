@@ -154,7 +154,9 @@ describe('collectLibraryFiles', () => {
     const collected = collectLibraryFiles(dir, [withoutPreview])
     expect(collected.ok).toBe(false)
     if (!collected.ok) {
-      expect(collected.problems[0]).toContain('add "previewInputs": "library/price-list/preview.json"')
+      expect(collected.problems[0]).toContain(
+        'add "previewInputs": "library/price-list/preview.json"',
+      )
     }
   })
 

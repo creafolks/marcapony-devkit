@@ -97,7 +97,10 @@ function titleProblem(value: unknown, at: string): string | null {
  * What is wrong with the `libraryItems` a file states, one line per problem;
  * empty when it is valid or absent.
  */
-export function libraryItemProblems(config: { manifest?: unknown; libraryItems?: unknown }): string[] {
+export function libraryItemProblems(config: {
+  manifest?: unknown
+  libraryItems?: unknown
+}): string[] {
   const items = config.libraryItems
   if (items === undefined) return []
   if (config.manifest !== 3) return ['libraryItems needs "manifest": 3']
@@ -135,7 +138,9 @@ export function libraryItemProblems(config: { manifest?: unknown; libraryItems?:
       if (typeof item.component !== 'string') {
         problems.push(`${at}.component is a path`)
       } else if (validKey && item.component !== libraryComponentPath(key)) {
-        problems.push(`${at}.component is "${libraryComponentPath(key)}", the folder of the item's key`)
+        problems.push(
+          `${at}.component is "${libraryComponentPath(key)}", the folder of the item's key`,
+        )
       }
     }
     if (item.previewInputs !== undefined) {
@@ -267,7 +272,8 @@ export function collectLibraryFiles(
     }
 
     const jsx = texts.get('component.jsx')
-    if (jsx !== undefined && jsx.trim().length === 0) problems.push(`${folder}/component.jsx is empty`)
+    if (jsx !== undefined && jsx.trim().length === 0)
+      problems.push(`${folder}/component.jsx is empty`)
 
     const inputsText = texts.get('inputs.json')
     let inputKeys: Set<string> | null = null
@@ -293,7 +299,9 @@ export function collectLibraryFiles(
         const declared = inputKeys
         const unknown = Object.keys(parsed.value).find((name) => !declared.has(name))
         if (unknown !== undefined) {
-          problems.push(`${folder}/preview.json names "${unknown}", which inputs.json does not declare`)
+          problems.push(
+            `${folder}/preview.json names "${unknown}", which inputs.json does not declare`,
+          )
         }
       }
     }

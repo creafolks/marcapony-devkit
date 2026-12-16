@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   ConflictError,
   createClient,
+  type IncompatibleInput,
   IncompatibleInputsError,
   LibraryCompileError,
   type LibraryItemWrite,
@@ -133,7 +134,9 @@ describe('libraryItems.write', () => {
   })
 
   it('raises incompatible inputs with the inputs that placed sections fill', async () => {
-    const incompatible = [{ sectionId: 's1', input: 'title', reason: 'removed' }]
+    const incompatible: IncompatibleInput[] = [
+      { sectionId: 's1', input: 'title', reason: 'removed' },
+    ]
     const { mp } = client([failure(422, 'incompatible_inputs', { incompatible })])
     const error = await caught(() => mp.libraryItems.write('price-list', input))
     expect(error).toBeInstanceOf(IncompatibleInputsError)
