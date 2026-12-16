@@ -156,10 +156,8 @@ export function settingValueProblem(setting: Entry, value: string): string | nul
       const mode = setting.datetimeMode ?? 'datetime'
       if (mode === 'date') return isCalendarDate(value) ? null : 'is a date such as 2026-12-31'
       if (mode === 'time') return TIME.test(value) ? null : 'is a time such as 14:30'
-      const match = DATETIME.exec(value)
-      return match && isCalendarDate(match[1])
-        ? null
-        : 'is a date and time such as 2026-12-31T14:30'
+      const day = DATETIME.exec(value)?.[1]
+      return day && isCalendarDate(day) ? null : 'is a date and time such as 2026-12-31T14:30'
     }
     default:
       return null
