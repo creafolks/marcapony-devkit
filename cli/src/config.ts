@@ -3,6 +3,11 @@ import { join } from 'node:path'
 import type { CollectionEntry } from './collections.js'
 import type { ActionDeclaration, EventDeclaration } from './events-actions.js'
 import type { SignInScreenDeclaration } from './sign-in.js'
+import type {
+  AutomationTemplateDeclaration,
+  EmailTemplateDeclaration,
+  SegmentPresetDeclaration,
+} from './bundle.js'
 
 /**
  * `marcapony.json` — the project's link to its Marcapony app. Written by
@@ -12,8 +17,12 @@ import type { SignInScreenDeclaration } from './sign-in.js'
 export interface MarcaponyConfig {
   /** Editor completion for the fields; ignored by the CLI. */
   $schema?: string
-  /** The format version: 2, or absent for the first format. */
-  manifest?: 2
+  /**
+   * The format version: 2 or 3, or absent for the first format. Version 3 is
+   * version 2 plus the install bundle (`segments`, `emailTemplates`,
+   * `automationTemplates`).
+   */
+  manifest?: 2 | 3
   /** App slug, as issued by the platform. */
   app: string
   /** Build command run before bundling (e.g. `bun run build`). */
@@ -134,6 +143,18 @@ export interface MarcaponyConfig {
   actions?: ActionDeclaration[]
   /** Where the platform sends action calls. Default `/_actions`. Version 2. */
   actionsPath?: string
+  /**
+   * Customer segment presets the owner can install from the app, on their own
+   * or with an automation template. At most 10. Version 3.
+   */
+  segments?: SegmentPresetDeclaration[]
+  /** E-mail templates the app's automation templates send. At most 10. Version 3. */
+  emailTemplates?: EmailTemplateDeclaration[]
+  /**
+   * Ready-made automation rules the owner installs from the app as paused
+   * drafts, with their segments and e-mail templates. At most 10. Version 3.
+   */
+  automationTemplates?: AutomationTemplateDeclaration[]
 }
 
 export const CONFIG_FILE = 'marcapony.json'
@@ -158,8 +179,12 @@ export const MANIFEST_DEFAULTS = {
 export const NEWEST_RUNTIME = '2026-10'
 export const SCHEMA_REF = './node_modules/marcapony/manifest.schema.json'
 
+/** The newest format version; `migrate-config` moves a file to it. */
+export const NEWEST_MANIFEST = 3
+
+/** Whether the file is in the second format or later (version 2 or 3). */
 export function isManifestV2(config: Pick<MarcaponyConfig, 'manifest'>): boolean {
-  return config.manifest === 2
+  return config.manifest === 2 || config.manifest === 3
 }
 
 /** The built server module, for either format. */

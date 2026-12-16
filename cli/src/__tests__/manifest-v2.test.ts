@@ -209,4 +209,25 @@ describe('marcapony app migrate-config', () => {
       'Runtime date changes from 2026-03-01 to 2025-05-10 (runtime 2025-05). Test the app before deploying it.',
     )
   })
+
+  it('moves a version 2 file to version 3 and changes nothing else', () => {
+    const v2 = { manifest: 2, app: 'a', build: 'b', runtime: '2026-10' }
+    write('marcapony.json', JSON.stringify(v2))
+    const logs: string[] = []
+    runMigrateConfig({ cwd: dir, log: (m) => logs.push(m) })
+    expect(JSON.parse(readFileSync(join(dir, 'marcapony.json'), 'utf8'))).toEqual({
+      ...v2,
+      manifest: 3,
+    })
+    expect(logs[0]).toContain('version 3')
+  })
+
+  it('leaves a version 3 file alone', () => {
+    const v3 = { manifest: 3, app: 'a', build: 'b' }
+    write('marcapony.json', JSON.stringify(v3))
+    const logs: string[] = []
+    const result = runMigrateConfig({ cwd: dir, log: (m) => logs.push(m) })
+    expect(result.changes).toEqual([])
+    expect(logs[0]).toBe('marcapony.json is already version 3.')
+  })
 })

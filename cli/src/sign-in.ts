@@ -109,7 +109,7 @@ export function signInProblems(config: {
   const { placement, signIn, signInScreen } = config
 
   // The first format has no place for these fields: a deploy would leave them out.
-  if (config.manifest !== 2) {
+  if (config.manifest !== 2 && config.manifest !== 3) {
     if (signIn !== undefined) problems.push('signIn needs "manifest": 2')
     if (signInScreen !== undefined) problems.push('signInScreen needs "manifest": 2')
     if (problems.length > 0) return problems
