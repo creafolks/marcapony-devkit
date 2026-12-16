@@ -86,7 +86,9 @@ function placeholdersIn(value: unknown): Set<string> {
   const found = new Set<string>()
   const visit = (node: unknown): void => {
     if (typeof node === 'string') {
-      for (const match of node.matchAll(PLACEHOLDER)) found.add(match[1])
+      for (const match of node.matchAll(PLACEHOLDER)) {
+        if (match[1]) found.add(match[1])
+      }
     } else if (Array.isArray(node)) {
       node.forEach(visit)
     } else if (isObject(node)) {

@@ -69,7 +69,9 @@ describe('bundleProblems', () => {
 
   it('refuses a placeholder that names no parameter', () => {
     const base = manifest()
-    const [template] = base.automationTemplates as Array<{ rule: { name: unknown } }>
+    const template = (base.automationTemplates as Array<{ rule: { name: unknown } }>)[0] as {
+      rule: { name: unknown }
+    }
     template.rule.name = { tr: '{{params.missing}}' }
     expect(bundleProblems(base)).toContain(
       'automationTemplates[0].rule reads {{params.missing}}, which is not one of its params',
@@ -78,14 +80,19 @@ describe('bundleProblems', () => {
 
   it('refuses a commercial mail without the opt-out link', () => {
     const base = manifest()
-    const [email] = base.emailTemplates as Array<{ versions: Array<{ html: string }> }>
-    email.versions[0].html = '<p>Hello</p>'
+    const email = (base.emailTemplates as Array<{ versions: Array<{ html: string }> }>)[0] as {
+      versions: Array<{ html: string }>
+    }
+    email.versions = [{ html: '<p>Hello</p>' }]
     expect(bundleProblems(base).some((line) => line.includes('{{optOutUrl}}'))).toBe(true)
   })
 
   it('refuses an action the app does not declare and an appId', () => {
     const base = manifest()
-    const [template] = base.automationTemplates as Array<Record<string, unknown>>
+    const template = (base.automationTemplates as Array<Record<string, unknown>>)[0] as Record<
+      string,
+      unknown
+    >
     template.commercial = false
     template.rule = {
       name: { tr: 'x' },
