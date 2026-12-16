@@ -408,6 +408,11 @@ answer becomes a value of the installed app's environment, read as `env.NAME`.
 - `select`, `dropdown` and `radio` list their `options`; a `checkbox` may. A
   checkbox option value has no comma. A `secret` has no `default` and is never
   shown again after saving.
+- A `default` is written once, at install. When the owner later clears an
+  optional setting (empties a text, unticks every checkbox option, removes an
+  image or icon), the value is removed and the app gets no variable. So treat
+  a missing variable as "not set or cleared", not as "use the default"; for a
+  checkbox list, a missing variable means nothing is ticked.
 
 #### Settings linked to the account
 
