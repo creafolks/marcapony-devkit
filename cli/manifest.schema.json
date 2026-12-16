@@ -439,7 +439,23 @@
             "description": "The environment value's name. MARCAPONY_ names and ASSETS are reserved."
           },
           "type": {
-            "enum": ["text", "textarea", "number", "toggle", "select", "color", "url", "secret"]
+            "enum": [
+              "text",
+              "textarea",
+              "number",
+              "toggle",
+              "select",
+              "color",
+              "url",
+              "secret",
+              "dropdown",
+              "radio",
+              "checkbox",
+              "image",
+              "datetime",
+              "icon"
+            ],
+            "description": "dropdown is select's custom code name, and checkbox without options toggle's. A checkbox with options stores the chosen values, comma separated, in option order. image is an https address; datetime an ISO date, time or date-time (see datetimeMode); icon an Iconify name such as lucide:calendar."
           },
           "label": {
             "type": "object",
@@ -462,13 +478,13 @@
           "required": { "type": "boolean" },
           "default": {
             "type": ["string", "number", "boolean"],
-            "description": "Not allowed on a secret."
+            "description": "Not allowed on a secret or on a linked setting (source). A checkbox with options takes a comma list."
           },
           "options": {
             "type": "array",
             "minItems": 1,
             "maxItems": 50,
-            "description": "Required on a select, not allowed on other types.",
+            "description": "Required on select, dropdown and radio; allowed on checkbox; not allowed on other types. Values are unique; a checkbox option value has no comma.",
             "items": {
               "type": "object",
               "required": ["value", "label"],
@@ -486,8 +502,138 @@
                 }
               }
             }
+          },
+          "source": {
+            "enum": [
+              "business.name",
+              "business.siteUrl",
+              "business.logo",
+              "business.summary",
+              "theme.primary",
+              "theme.appearance",
+              "theme.headingFont",
+              "theme.bodyFont"
+            ],
+            "description": "Links the setting to an account value. With nothing stored, the app reads the account's value itself (business.get() or site.theme()), so the setting only overrides it. Fits: business.name text; business.siteUrl url; business.logo url or image; business.summary text or textarea; theme.primary color; theme.appearance select, dropdown or radio with the options light and dark; theme.headingFont and theme.bodyFont text. A linked setting cannot be required, have a default or be a secret."
+          },
+          "sourceLocale": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$",
+            "description": "Only with business.siteUrl or business.summary: the language to read, such as en."
+          },
+          "datetimeMode": {
+            "enum": ["date", "time", "datetime"],
+            "description": "Only on a datetime setting. Default datetime."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": ["type"],
+              "properties": { "type": { "enum": ["select", "dropdown", "radio"] } }
+            },
+            "then": { "required": ["options"] }
+          },
+          {
+            "if": {
+              "required": ["type"],
+              "properties": {
+                "type": { "not": { "enum": ["select", "dropdown", "radio", "checkbox"] } }
+              }
+            },
+            "then": { "not": { "required": ["options"] } }
+          },
+          {
+            "if": {
+              "required": ["type"],
+              "properties": { "type": { "not": { "const": "datetime" } } }
+            },
+            "then": { "not": { "required": ["datetimeMode"] } }
+          },
+          {
+            "if": { "required": ["source"] },
+            "then": {
+              "not": {
+                "anyOf": [
+                  { "required": ["required"], "properties": { "required": { "const": true } } },
+                  { "required": ["default"] }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "anyOf": [
+                { "not": { "required": ["source"] } },
+                {
+                  "properties": {
+                    "source": { "not": { "enum": ["business.siteUrl", "business.summary"] } }
+                  }
+                }
+              ]
+            },
+            "then": { "not": { "required": ["sourceLocale"] } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "business.name" } }
+            },
+            "then": { "properties": { "type": { "const": "text" } } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "business.siteUrl" } }
+            },
+            "then": { "properties": { "type": { "const": "url" } } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "business.logo" } }
+            },
+            "then": { "properties": { "type": { "enum": ["url", "image"] } } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "business.summary" } }
+            },
+            "then": { "properties": { "type": { "enum": ["text", "textarea"] } } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "theme.primary" } }
+            },
+            "then": { "properties": { "type": { "const": "color" } } }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "const": "theme.appearance" } }
+            },
+            "then": {
+              "properties": {
+                "type": { "enum": ["select", "dropdown", "radio"] },
+                "options": {
+                  "allOf": [
+                    { "contains": { "properties": { "value": { "const": "light" } } } },
+                    { "contains": { "properties": { "value": { "const": "dark" } } } }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["source"],
+              "properties": { "source": { "enum": ["theme.headingFont", "theme.bodyFont"] } }
+            },
+            "then": { "properties": { "type": { "const": "text" } } }
+          }
+        ]
       }
     }
   },
