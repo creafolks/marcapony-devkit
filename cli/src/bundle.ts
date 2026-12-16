@@ -335,9 +335,9 @@ export function bundleProblems(config: {
                 .filter(isObject)
                 .find((entry) => entry.name === whole[1])
             : undefined
-          if (param?.type !== 'text') {
+          if (param?.type !== 'text' || param.default !== undefined || param.required !== true) {
             problems.push(
-              `${here}.config.address is exactly one {{params.<name>}} of a text param, so the owner types it`,
+              `${here}.config.address is exactly one {{params.<name>}} of a required text param without a default, so the owner types it`,
             )
           }
         }

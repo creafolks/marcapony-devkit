@@ -504,8 +504,8 @@ account. `npx marcapony app migrate-config` moves a version 2 file to version 3.
   actions and leaves out `appId`. The steps are `send_email`, `notify`, `wait`,
   `continue_if` and `run_app_action`.
   A mail goes to the contact, the business, or a fixed `address` that is
-  exactly one text param, so the owner types it; attachments, protected step
-  outputs and coupons are not available.
+  exactly one required text param without a default, so the owner types it;
+  attachments, protected step outputs and coupons are not available.
 - **`requires`** names what the rule needs: `business: ["googleReviewUrl"]`
   (the install form asks for it) and `capabilities: ["visit_source"]` (bookings
   or an app that records visits; without it the template is unavailable).

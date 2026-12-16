@@ -121,7 +121,7 @@ describe('bundleProblems', () => {
       ],
     }
     expect(bundleProblems(base)).toEqual([
-      'automationTemplates[0].rule.actions[0].config.address is exactly one {{params.<name>}} of a text param, so the owner types it',
+      'automationTemplates[0].rule.actions[0].config.address is exactly one {{params.<name>}} of a required text param without a default, so the owner types it',
       'automationTemplates[0].rule.actions[0].config.coupon is not available in a template',
     ])
   })
