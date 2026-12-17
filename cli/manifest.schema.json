@@ -79,6 +79,29 @@
       "description": "`portal`: behind the customer portal login. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `signIn`, `signInScreen` and `portal` do not apply. `public`: served on the site."
     },
     "dataAccess": { "enum": ["account", "visitor", "customer", "team"] },
+    "apiScopes": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "The API scopes the app's server key needs, such as products:read. Each deploy grants the ones that only read published storefront data (or, in the portal, only the signed-in person's own data); every other scope becomes a request the business owner approves on the app's page in the dashboard, and the app runs without it until then. A scope a previous deploy declared and this one does not is removed; scopes the owner added in the dashboard stay. Leave the field out to keep the app's scopes as they are. The platform checks the names.",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1, "maxLength": 64 },
+          {
+            "type": "object",
+            "required": ["scope"],
+            "additionalProperties": false,
+            "properties": {
+              "scope": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "reason": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Why the app needs it, in the app's own words. Shown to the owner under the platform's own description of the scope."
+              }
+            }
+          }
+        ]
+      }
+    },
     "reservationInvites": {
       "type": "boolean",
       "description": "The app is the page a reservation invite link opens: it reads `#invite=<token>` from the address and calls `reservationInvites.get` and `book`."

@@ -13,9 +13,10 @@ import { join } from 'node:path'
 import { main, parseArgs } from '../index'
 import { cliEnvOfApiRoot, parseEnvLines, resolveApiRoot, upsertEnvLines } from '../config'
 import { collectAssets, contentTypeFor, isIgnoredAsset, parseAssetsIgnore } from '../assets'
-import { runLink } from '../link'
+import { cliEnvOfPairingCode, runLink } from '../link'
 import { readSavedCliEnv, saveCliEnv, saveLoginCliEnv } from '../cli-env'
 import { runDeploy, TEST_MODE_NOTICE } from '../deploy'
+import { PRODUCTION_HELD_NOTICE } from '../requests'
 import {
   collectSourceFiles,
   MAX_SOURCE_BYTES,
@@ -451,6 +452,54 @@ describe('runLink', () => {
     expect(lines.join('\n')).not.toContain('Linked to other-app')
   })
 
+  it('prints which platform the folder is linked to', async () => {
+    const { fetch: fetchImpl } = makeFetch([
+      jsonResponse({
+        appSlug: 'meet',
+        environmentName: 'test',
+        key: 'mpk_secret',
+        baseUrl: 'http://localhost:4000/ext/v1',
+      }),
+    ])
+    const lines: string[] = []
+
+    await runLink({
+      cwd: dir,
+      code: 'mpl_loc_abcdefghijklmnopqrstuvwx',
+      cliEnv: 'local',
+      env: {},
+      fetchImpl,
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('  Platform       local (http://localhost:4000)')
+  })
+
+  it('names the platform a pairing code is for and never sends it to another one', async () => {
+    const { fetch: fetchImpl, calls } = makeFetch([])
+    const error = await runLink({
+      cwd: dir,
+      code: 'mpl_stg_abcdefghijklmnopqrstuvwx',
+      env: {},
+      fetchImpl,
+      log: () => {},
+    }).catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('issued by the staging platform')
+    expect((error as Error).message).toContain('--cli-env staging')
+    expect((error as Error).message).not.toContain('abcdefghijklmnopqrstuvwx')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('reads only the pairing code prefix', () => {
+    expect(cliEnvOfPairingCode('mpl_prd_abc')).toBe('production')
+    expect(cliEnvOfPairingCode('mpl_stg_abc')).toBe('staging')
+    expect(cliEnvOfPairingCode('mpl_loc_abc')).toBe('local')
+    expect(cliEnvOfPairingCode('mpl_abcdef')).toBeUndefined()
+    expect(cliEnvOfPairingCode('mpl_xyz_abc')).toBeUndefined()
+  })
+
   it('surfaces the generic exchange failure', async () => {
     const { fetch: fetchImpl } = makeFetch([
       jsonResponse({ error: 'Invalid or expired pairing code' }, 400),
@@ -768,6 +817,107 @@ describe('runDeploy', () => {
 
     expect(lines).toContain('Live: https://meet.example.com')
     expect(lines).not.toContain(TEST_MODE_NOTICE)
+  })
+
+  it('prints what the deploy granted, what waits for the owner and the app page', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt('meet.example.com', {
+        requests: {
+          granted: ['products:read'],
+          pending: [
+            { kind: 'scope', value: 'customers:read', reason: 'Show past bookings' },
+            { kind: 'placement', value: 'portal', dataAccess: 'customer' },
+          ],
+          removed: ['orders:read'],
+          appPageUrl: 'https://app.example.com/business/apps/a1?tab=setup',
+        },
+      }),
+    ])
+    const lines: string[] = []
+
+    const result = await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('  Granted: products:read')
+    expect(lines).toContain('    - scope customers:read ("Show past bookings")')
+    expect(lines).toContain('    - placement portal, data access customer')
+    expect(lines).toContain('  Removed (no longer declared): orders:read')
+    expect(lines).toContain(
+      '  The business owner approves them on the app page in the dashboard: https://app.example.com/business/apps/a1?tab=setup',
+    )
+    expect(result.requests?.granted).toEqual(['products:read'])
+  })
+
+  it('says a held app is only on its preview address', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt('preview--env1.example.com', {
+        url: 'https://preview--env1.example.com',
+        productionHeld: true,
+      }),
+    ])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('Preview: https://preview--env1.example.com')
+    expect(lines).toContain(PRODUCTION_HELD_NOTICE)
+    expect(lines.some((line) => line.startsWith('Live'))).toBe(false)
+  })
+
+  it('refuses apiScopes in a version 1 manifest before the build', async () => {
+    scaffold({ apiScopes: ['products:read'] })
+    const { fetch: fetchImpl, calls } = makeFetch([])
+    const built: string[] = []
+
+    await expect(
+      runDeploy({
+        cwd: dir,
+        cliEnv: 'local',
+        env: {},
+        source: false,
+        fetchImpl,
+        runBuild: (cmd) => built.push(cmd),
+        log: () => {},
+      }),
+    ).rejects.toThrow('apiScopes needs "manifest": 2')
+    expect(built).toEqual([])
+    expect(calls).toHaveLength(0)
+  })
+
+  it('prints no permissions block when the platform sends no requests', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).not.toContain('Permissions:')
+    expect(lines).not.toContain(PRODUCTION_HELD_NOTICE)
   })
 
   it('prints the address the platform reports and waits for that address', async () => {
@@ -1209,6 +1359,17 @@ describe('renderAgents', () => {
       capabilities: [{ ...CAP_FIXTURE, id: 'orders.create', requiresPlugin: 'ecommerce' }],
     })
     expect(md).toContain('requires the `ecommerce` plugin')
+  })
+
+  it('marks an operation whose scope waits for the owner, and says only a person approves', () => {
+    const md = renderAgents({
+      appName: 'x',
+      capabilities: [{ ...CAP_FIXTURE, pending: true }],
+    })
+    expect(md).toContain("scope `reservations:write` · waiting for the owner's approval")
+    expect(md).toContain('apiScopes')
+    expect(md).toContain('Only a person approves a request')
+    expect(md).toContain('"Yayına al"')
   })
 
   it('handles an empty capability list', () => {

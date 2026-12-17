@@ -15,6 +15,7 @@ import {
   NEWEST_RUNTIME,
   SCHEMA_REF,
   appRenamedLine,
+  cliEnvOfApiRoot,
   detectDefaults,
   ensureEnvFileIgnored,
   envFileOf,
@@ -27,6 +28,7 @@ import {
   upsertEnvLines,
   writeConfig,
   writeEnvFile,
+  type CliEnv,
   type MarcaponyConfig,
 } from './config.js'
 import { cliFetch } from './client-info.js'
@@ -84,6 +86,7 @@ export async function runLink(options: LinkOptions): Promise<void> {
 
   const code = (options.code ?? (await prompt('Pairing code: '))).trim()
   if (!code) throw new Error('A pairing code is required. Generate one from the app page.')
+  refuseCodeForOtherPlatform(code, options.cliEnv)
 
   const fetchImpl = options.fetchImpl ?? cliFetch
   const result = await exchangeCode(apiRoot, code, fetchImpl, { ci: options.ci === true })
@@ -115,6 +118,7 @@ export async function runLink(options: LinkOptions): Promise<void> {
   writeConfig(options.cwd, config)
 
   log(`Linked to ${config.app} (${result.environmentName}).`)
+  log(platformLine(apiRoot))
   if (renamedFrom) {
     log(appRenamedLine(renamedFrom, config.app))
   }
@@ -314,6 +318,7 @@ async function runLoginLink(options: LoginLinkContext): Promise<void> {
   log(
     `Linked to ${app.slug} (${environment.name}) with your login to ${login.record.accountName ?? login.record.accountSlug ?? 'this business'}.`,
   )
+  log(platformLine(apiRoot))
   if (existing?.app && existing.app !== app.slug) {
     log(appRenamedLine(existing.app, app.slug))
   }
@@ -334,6 +339,43 @@ async function runLoginLink(options: LoginLinkContext): Promise<void> {
 
   await writeAgentsBestEffort(options.cwd, config.app, devKey.key, envFile, apiRoot, fetchImpl, log)
   log('Next: marcapony app deploy')
+}
+
+/**
+ * The platform a pairing code names in its prefix (`mpl_prd_`, `mpl_stg_`,
+ * `mpl_loc_`). The code itself is passed through as typed; only the prefix
+ * is read, and a code without one is left to the platform to judge.
+ */
+const PAIRING_CODE_PLATFORMS: Record<string, CliEnv> = {
+  prd: 'production',
+  stg: 'staging',
+  loc: 'local',
+}
+
+export function cliEnvOfPairingCode(code: string): CliEnv | undefined {
+  const prefix = /^mpl_([a-z]{3})_/.exec(code)?.[1]
+  return prefix ? PAIRING_CODE_PLATFORMS[prefix] : undefined
+}
+
+/**
+ * A code issued by another platform than the one this CLI talks to would
+ * only be refused as invalid. Say which platform it is for instead, before
+ * the code is sent anywhere. The code is never tried against another
+ * platform: it is a bearer secret, and every attempt uses up the link limit.
+ */
+function refuseCodeForOtherPlatform(code: string, cliEnv: string | undefined): void {
+  const issuedBy = cliEnvOfPairingCode(code)
+  const target = cliEnv ?? 'production'
+  if (!issuedBy || issuedBy === target) return
+  throw new CliError(
+    `This pairing code was issued by the ${issuedBy} platform, but this CLI is set to ${target}. Run \`marcapony app link --cli-env ${issuedBy} --code <code>\` with the same code.`,
+    { code: 'pairing_code_platform', exitCode: EXIT.failed },
+  )
+}
+
+/** Which platform the folder is now linked to. */
+function platformLine(apiRoot: string): string {
+  return `  Platform       ${cliEnvOfApiRoot(apiRoot) ?? 'unknown'} (${apiRoot})`
 }
 
 function fail(message: string): never {

@@ -12,5 +12,13 @@
   },
   "runtime": "2026-10",
   "ignore": ["coverage/", "*.log"],
-  "placement": "public"
+  "placement": "public",
+  "apiScopes": [
+    "site:read",
+    "products:read",
+    {
+      "scope": "payment-links:write",
+      "reason": "Creates the payment link for a visitor's cart at checkout."
+    }
+  ]
 }

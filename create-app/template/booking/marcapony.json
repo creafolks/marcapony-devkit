@@ -14,6 +14,17 @@
   "ignore": ["coverage/", "*.log"],
   "placement": "portal",
   "dataAccess": "customer",
+  "apiScopes": [
+    "site:read",
+    {
+      "scope": "reservations:read",
+      "reason": "Shows the signed-in customer's own appointments."
+    },
+    {
+      "scope": "reservations:write",
+      "reason": "Lets the signed-in customer book and cancel their own appointments."
+    }
+  ],
   "permissions": [
     {
       "id": "view-bookings",

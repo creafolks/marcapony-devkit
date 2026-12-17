@@ -61,6 +61,7 @@ import {
   type PushSourceOptions,
 } from './source.js'
 import { formatSourceUsage, isOverSourceLimit } from './usage.js'
+import { PRODUCTION_HELD_NOTICE, apiScopesProblem, deployRequestsLines } from './requests.js'
 import { cliFetch, projectSdkVersion } from './client-info.js'
 import { noteServerCliNotice } from './update-check.js'
 
@@ -170,6 +171,12 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidBundle(config)
   refuseInvalidLibraryItems(config)
   refuseInvalidReservationInvites(config)
+  const scopesProblem = apiScopesProblem(config)
+  if (scopesProblem) {
+    throw new CliError(`${CONFIG_FILE} has a problem: ${scopesProblem}`, {
+      code: 'validation_failed',
+    })
+  }
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })
@@ -318,6 +325,8 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   // A poll answers with the deployment alone; what the deploy said comes from its own answer.
   const warnings = deployment.warnings ?? []
   const notices = deployment.notices ?? []
+  const answeredRequests = deployment.requests
+  const answeredHeld = deployment.productionHeld === true
   const answeredLibrary = deployment.libraryItems
   if (notices.some((notice) => notice.kind === 'cli_update')) noteServerCliNotice()
 
@@ -353,7 +362,11 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   }
 
   const address = liveAddress(deployment)
-  if (address) {
+  const held = deployment.productionHeld === true || answeredHeld
+  if (address && held) {
+    log(`Preview: ${address.url}`)
+    log(PRODUCTION_HELD_NOTICE)
+  } else if (address) {
     const answering =
       address.local ||
       !options.waitForAddress ||
@@ -363,16 +376,27 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
         ? `Live: ${address.url}`
         : `Deployed. The address ${address.url} may take a few minutes to start answering.`,
     )
+  } else if (held) {
+    log(`Deployed (deployment ${deployment.id})`)
+    log(PRODUCTION_HELD_NOTICE)
   } else {
     log(`Live (deployment ${deployment.id})`)
   }
   if (deployment.testMode === true) log(TEST_MODE_NOTICE)
+  for (const line of deployRequestsLines(deployment.requests ?? answeredRequests)) log(line)
   for (const line of libraryItemsLines(deployment.libraryItems ?? answeredLibrary)) log(line)
   if (options.checkKeyExpiry) {
     await warnIfKeyExpiring(apiRoot, apiKey, fetchImpl, log, options.now?.() ?? new Date())
   }
+  const requests = deployment.requests ?? answeredRequests
   return {
-    deployment: { ...deployment, warnings, notices },
+    deployment: {
+      ...deployment,
+      warnings,
+      notices,
+      ...(requests ? { requests } : {}),
+      ...(held ? { productionHeld: true } : {}),
+    },
     source,
     base: base ?? null,
     forced: force,

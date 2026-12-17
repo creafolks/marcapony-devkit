@@ -39,8 +39,13 @@ the key must stay on your backend.
 
 ## Keys and scopes
 
-Register your app under **My Apps** in the Marcapony dashboard with only the
-scopes it needs, then run `npx marcapony app link`. It writes an app key
+Register your app under **My Apps** in the Marcapony dashboard, then run
+`npx marcapony app link`. Declare the scopes the app's server calls need in
+`apiScopes` in `marcapony.json` (see the `marcapony` CLI's README). Each deploy
+grants the scopes that only read published storefront data at once; every
+other scope becomes a request the business owner approves on the app's page in
+the dashboard. Until then a call that needs it throws `ScopePendingError`.
+`app link` writes an app key
 (`mpk_...`) into `.dev.vars` and adds that file to `.gitignore`; never commit
 it. If a key leaks, revoke it in the dashboard and run `npx marcapony app link` again.
 
@@ -85,6 +90,11 @@ null): `ValidationError`, `InsufficientScopeError`,
 `InsufficientScopeError` also carries `scope`, the scope the key lacks (for
 example `"availability:read"`), so the app can tell the owner which permission
 to turn on in the panel; it is null when the platform did not name one.
+`ScopePendingError` (a subclass of `InsufficientScopeError`) means the app
+declared the scope in `apiScopes` and the owner has not approved it yet: the
+owner approves it on the app's page in the dashboard, and the call then works
+without a new deploy. In test mode a write whose scope is pending is still
+simulated and comes back with `scopePending: true`.
 `tier_limit_exceeded` and `plugin_required` are permanent for the current plan;
 do not retry them.
 

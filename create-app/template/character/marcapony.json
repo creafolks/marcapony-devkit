@@ -12,5 +12,6 @@
   },
   "runtime": "2026-10",
   "ignore": ["coverage/", "*.log"],
-  "placement": "public"
+  "placement": "public",
+  "apiScopes": ["site:read"]
 }

@@ -19,6 +19,12 @@ export type SimulatedWrite<T> = Partial<T> & {
   createdAt: string
   updatedAt: string
   simulated: true
+  /**
+   * The scope this write needs is still waiting for the owner's approval.
+   * The write was simulated anyway; once the app is live it answers
+   * `ScopePendingError` until the owner approves the scope.
+   */
+  scopePending?: true
 }
 
 /** The saved record, or its simulated echo in test mode. Check `simulated` first. */

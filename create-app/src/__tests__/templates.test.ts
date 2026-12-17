@@ -74,6 +74,7 @@ interface TemplateConfig {
   placement?: string
   dataAccess?: string
   permissions?: Array<{ id: string; label: string; grants?: string[] }>
+  apiScopes?: Array<string | { scope: string; reason?: string }>
   [key: string]: unknown
 }
 
@@ -182,6 +183,26 @@ describe.each(NAMES as TemplateName[])('the %s template', (name) => {
       readFileSync(join(scaffold(), 'marcapony.json'), 'utf8'),
     ) as TemplateConfig
     for (const permission of config.permissions ?? []) expect(readme).toContain(permission.id)
+  })
+
+  it('declares the API scopes it uses and names each one in its README', () => {
+    const target = scaffold()
+    const config = JSON.parse(
+      readFileSync(join(target, 'marcapony.json'), 'utf8'),
+    ) as TemplateConfig
+    const readme = readFileSync(join(target, 'README.md'), 'utf8')
+    expect(Array.isArray(config.apiScopes)).toBe(true)
+    const scopes = (config.apiScopes ?? []).map((entry) =>
+      typeof entry === 'string' ? entry : entry.scope,
+    )
+    expect(scopes.length).toBeLessThanOrEqual(50)
+    for (const scope of scopes) {
+      expect(scope).toMatch(/^[a-z-]+:[a-z]+$/)
+      expect(readme).toContain(`\`${scope}\``)
+    }
+    for (const entry of config.apiScopes ?? []) {
+      if (typeof entry !== 'string') expect((entry.reason ?? '').length).toBeLessThanOrEqual(200)
+    }
   })
 
   it('scaffolds through run with --template and names the package', async () => {

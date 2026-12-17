@@ -11,5 +11,6 @@
     "notFound": "spa"
   },
   "runtime": "2026-10",
-  "ignore": ["coverage/", "*.log"]
+  "ignore": ["coverage/", "*.log"],
+  "apiScopes": ["site:read", "products:read"]
 }

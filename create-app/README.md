@@ -34,9 +34,12 @@ up and build on it.
 | `game`      | A game anyone can play; signing in keeps the best score            | Its own address |
 | `dashboard` | An app your team uses inside the Marcapony dashboard, in its style | Dashboard       |
 
-Each template's `README.md` says which placement, data access, scopes and
+Each template's `README.md` says which placement, data access and
 permissions to choose when you create the app under **My Apps** in the
-dashboard, which routes it exposes and what to change first.
+dashboard, which routes it exposes and what to change first. The API scopes a
+template's server needs are declared in `apiScopes` in its `marcapony.json`:
+the first deploy requests them, and the business owner approves the ones that
+need it on the app's page.
 
 ## Options
 

@@ -11,7 +11,7 @@ Create the app under **My Apps** with:
 
 - **Placement:** dashboard (`"placement": "dashboard"`)
 - **Data access:** team (`"dataAccess": "team"`)
-- **Scopes:** `reservations:read`
+- **Scopes:** `reservations:read`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page
 - **Plugin:** the account needs reservations enabled
 - **Permissions** (declared in `marcapony.json`; choose which members get them):
   - `view`, "See reservations": `reservations.read`
@@ -66,7 +66,8 @@ icon tiles and external fonts. Follow the dashboard's own look:
 
 1. Which data the list shows: the reservations in `src/server/index.ts` and the
    rows in `src/ui/App.tsx`.
-2. The permissions in `marcapony.json`, and the scopes the app's key needs.
+2. The permissions in `marcapony.json`, and the scopes the app's key needs
+   (`apiScopes`).
 3. Test it on the deployed app, from the dashboard: locally nobody is signed
    in, so `/api/me` answers 401.
 

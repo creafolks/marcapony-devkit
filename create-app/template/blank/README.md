@@ -9,7 +9,7 @@ Create the app under **My Apps** with:
 
 - **Placement:** public (`placement` is not set in `marcapony.json`)
 - **Data access:** visitor
-- **Scopes:** `products:read`, `site:read`
+- **Scopes:** `products:read`, `site:read`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page
 - **Permissions:** none
 
 ## Routes
@@ -36,8 +36,9 @@ or keep flat paths, because a nested path breaks `./assets/...` under the mount.
 
 1. Replace the products example in `src/server/index.ts` and `src/ui/App.tsx`
    with what the app is for.
-2. Enable the scopes the new calls need, then run `bun run link` again so
-   `AGENTS.md` lists them.
+2. Add the scopes the new calls need to `apiScopes` in `marcapony.json` and
+   deploy. The owner approves the ones that need it on the app's page; then
+   run `bun run link` again so `AGENTS.md` lists them.
 3. Set the page title in `index.html`.
 
 ## Develop and publish

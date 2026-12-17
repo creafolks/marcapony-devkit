@@ -55,6 +55,8 @@ export interface MarcaponyConfig {
    * Marcapony dashboard: no public address, works with team data) or `public`.
    * Omitted leaves the stored placement alone; a deploy can move an app into the
    * portal, or a team app from the portal to the dashboard, but never back out.
+   * Where the platform reports requests, a placement it does not apply at
+   * deploy becomes a request the owner approves on the app's page instead.
    */
   placement?: 'portal' | 'public' | 'dashboard'
   /**
@@ -62,10 +64,23 @@ export interface MarcaponyConfig {
    * records, for integrations and back-office tools) or `visitor` (catalog,
    * bookings and form entries only). In the portal: `customer` (signed-in
    * customers, `me.*`) or `team` (team members). A deploy can only narrow it,
-   * or pick `customer` / `team` when it moves the app into the portal; widening
-   * is done in the dashboard. Omitted leaves the stored value alone.
+   * or pick `customer` / `team` when it moves the app into the portal; a wider
+   * value becomes a request the owner approves on the app's page in the
+   * dashboard. Omitted leaves the stored value alone.
    */
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
+  /**
+   * The API scopes the app's server key needs (`products:read`, ...), as
+   * names or `{ scope, reason }`; at most 50. Declared means requested: each
+   * deploy grants the scopes that only read published storefront data (or,
+   * in the portal, only the signed-in person's own data) and turns every
+   * other one into a request the business owner approves on the app's page in
+   * the dashboard. A scope an earlier deploy declared and this one does not is
+   * removed; scopes the owner added in the dashboard stay. Omitted leaves the
+   * app's scopes alone. The platform checks the names, not the CLI.
+   * Version 2.
+   */
+  apiScopes?: Array<string | { scope: string; reason?: string }>
   /**
    * The app is the page a reservation invite link opens: it reads the token
    * from the address fragment (`#invite=<token>`) and calls
