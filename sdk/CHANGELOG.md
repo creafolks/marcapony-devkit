@@ -15,6 +15,12 @@ minor release may contain breaking changes; each one is listed below.
   role).
 - `Identity.staffRole`: the staff role the person acts under, or null.
 - Types `CustomerPass` and `VerifiedCustomerPass`.
+- `ScopePendingError`, a subclass of `InsufficientScopeError`: the app declared
+  the scope in `apiScopes` and the business owner has not approved it yet
+  (`insufficient_scope` with `details.pending: true`). Code that catches
+  `InsufficientScopeError` keeps working.
+- `SimulatedWrite.scopePending`: a test-mode write whose scope is still
+  waiting for the owner's approval.
 
 These need a platform release that is not live yet.
 

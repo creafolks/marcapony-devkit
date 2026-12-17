@@ -6,6 +6,7 @@ import {
   InviteExpiredError,
   NotFoundError,
   RateLimitError,
+  ScopePendingError,
   ServerError,
   ValidationError,
 } from '../errors'
@@ -278,6 +279,40 @@ describe('createClient', () => {
     const unnamed = await mp.orders.list().catch((e: unknown) => e)
     expect(unnamed).toBeInstanceOf(InsufficientScopeError)
     expect((unnamed as InsufficientScopeError).scope).toBeNull()
+  })
+
+  it('raises ScopePendingError for a scope waiting for the owner, still an InsufficientScopeError', async () => {
+    const { fetch } = makeFetch([
+      jsonResponse(
+        {
+          error: {
+            code: 'insufficient_scope',
+            message: 'This key lacks the "customers:read" scope',
+            details: { scope: 'customers:read', pending: true },
+          },
+        },
+        403,
+      ),
+      jsonResponse(
+        {
+          error: {
+            code: 'insufficient_scope',
+            message: 'This key lacks the "customers:read" scope',
+            details: { scope: 'customers:read' },
+          },
+        },
+        403,
+      ),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    const pending = await mp.orders.list().catch((e: unknown) => e)
+    expect(pending).toBeInstanceOf(ScopePendingError)
+    expect(pending).toBeInstanceOf(InsufficientScopeError)
+    expect((pending as ScopePendingError).scope).toBe('customers:read')
+    expect((pending as ScopePendingError).code).toBe('insufficient_scope')
+    const missing = await mp.orders.list().catch((e: unknown) => e)
+    expect(missing).toBeInstanceOf(InsufficientScopeError)
+    expect(missing).not.toBeInstanceOf(ScopePendingError)
   })
 
   it('surfaces validation fields', async () => {

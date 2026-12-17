@@ -42,6 +42,16 @@ export class InsufficientScopeError extends MarcaponyError {
     this.scope = scope
   }
 }
+/**
+ * The app asked for the scope the call needs and the business owner has not
+ * approved it yet (`insufficient_scope` with `details.pending: true`, status
+ * 403). The app keeps running without it. The owner approves or rejects the
+ * request on the app's page in the Marcapony dashboard; once approved, the
+ * same call works without a new deploy. Nobody can approve it from the app,
+ * the CLI or an AI assistant. Catching `InsufficientScopeError` also catches
+ * this one.
+ */
+export class ScopePendingError extends InsufficientScopeError {}
 export class PermissionDeniedError extends MarcaponyError {}
 export class NotFoundError extends MarcaponyError {}
 export class ValidationError extends MarcaponyError {}
@@ -220,12 +230,14 @@ export function errorFromResponse(
   }
 
   if (code === 'insufficient_scope') {
-    return new InsufficientScopeError(
+    const details = body?.error?.details
+    const ScopeErrorClass = details?.pending === true ? ScopePendingError : InsufficientScopeError
+    return new ScopeErrorClass(
       status,
       code,
       message,
       fields,
-      missingScopeOf(body?.error?.details, serverMessage),
+      missingScopeOf(details, serverMessage),
     )
   }
 
