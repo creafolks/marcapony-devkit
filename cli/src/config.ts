@@ -54,6 +54,8 @@ export interface MarcaponyConfig {
    * Marcapony dashboard: no public address, works with team data) or `public`.
    * Omitted leaves the stored placement alone; a deploy can move an app into the
    * portal, or a team app from the portal to the dashboard, but never back out.
+   * Where the platform reports requests, a placement it does not apply at
+   * deploy becomes a request the owner approves on the app's page instead.
    */
   placement?: 'portal' | 'public' | 'dashboard'
   /**
@@ -61,8 +63,9 @@ export interface MarcaponyConfig {
    * records, for integrations and back-office tools) or `visitor` (catalog,
    * bookings and form entries only). In the portal: `customer` (signed-in
    * customers, `me.*`) or `team` (team members). A deploy can only narrow it,
-   * or pick `customer` / `team` when it moves the app into the portal; widening
-   * is done in the dashboard. Omitted leaves the stored value alone.
+   * or pick `customer` / `team` when it moves the app into the portal; a wider
+   * value becomes a request the owner approves on the app's page in the
+   * dashboard. Omitted leaves the stored value alone.
    */
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
   /**

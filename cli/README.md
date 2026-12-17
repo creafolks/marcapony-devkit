@@ -89,6 +89,12 @@ It also creates `marcapony.json`:
 An existing `marcapony.json` is never overwritten — only missing fields are
 filled in.
 
+`link` prints the platform the folder is linked to (`Platform  production
+(https://api.marcapony.com)`). A pairing code names the platform that issued it
+in its prefix (`mpl_prd_…`, `mpl_stg_…`). When that is not the platform the CLI
+talks to, `link` stops before sending the code anywhere and prints the
+`--cli-env` to run it with; it never tries the code on another platform.
+
 ### Keys and renewal
 
 A key lasts 90 days. Linking again with a new pairing code renews it: the new
@@ -138,6 +144,48 @@ the wait prints its deployment id so you can check it later.
 
 There is no `--env` flag: the target environment is derived from the key, so
 deploying with the test key targets the test environment.
+
+### API scopes and the owner's approval
+
+Declare the API scopes the app's server calls need in `apiScopes`:
+
+```jsonc
+{
+  "apiScopes": [
+    "products:read",
+    { "scope": "customers:read", "reason": "Shows a customer's past bookings" }
+  ]
+}
+```
+
+Declared means requested. Each deploy grants at once the scopes that only read
+published storefront data (and, in the portal, the ones that reach only the
+signed-in person's own data). Every other scope, and a wider `placement` or
+`dataAccess` than the app has, becomes a request the business owner approves on
+the app's page in the dashboard. The deploy never waits for that: the app runs
+with what it holds, and a call that needs a waiting scope answers 403
+`insufficient_scope` (`ScopePendingError` in `marcapony-sdk`) until the owner
+approves it, after which it works without a new deploy. Only a person approves
+a request, in the dashboard; the CLI, the API and AI assistants cannot.
+
+A scope an earlier deploy declared and this one does not is removed from the
+app's keys; scopes the owner added in the dashboard stay. Leaving `apiScopes`
+out keeps the app's scopes as they are. The platform checks the scope names, so
+an unknown one stops the deploy before the build.
+
+The deploy prints what it did:
+
+```
+Permissions:
+  Granted: products:read
+  Waiting for the owner's approval:
+    - scope customers:read ("Shows a customer's past bookings")
+  The business owner approves them on the app page in the dashboard: https://…
+```
+
+An app an AI assistant created answers only on its preview address until a
+person presses "Yayına al" on its app page. Its deploys print
+`Preview: <address>` instead of `Live: <address>`, with a line that says so.
 
 ### Saving the source
 
@@ -417,6 +465,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `env`                | no       | Settings and secrets the app needs: `{ "NAME": { "secret", "required", "description" } }` |
 | `placement`          | no       | `portal` (behind the customer portal login), `dashboard` (used by your team inside the Marcapony dashboard) or `public` |
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
+| `apiScopes`          | no       | The API scopes the server key needs, as names or `{ "scope", "reason" }` (at most 50); see "API scopes and the owner's approval" |
 | `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
 | `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
