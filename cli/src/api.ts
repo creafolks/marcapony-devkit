@@ -1,5 +1,6 @@
 /** Thin HTTP layer over the endpoints the CLI uses. Zero dependencies. */
 
+import type { DeployRequests } from './requests.js'
 import type { CollectionEntry } from './collections.js'
 import { SDK_VERSION_HEADER, cliFetch } from './client-info.js'
 
@@ -47,6 +48,18 @@ export interface DeploymentView {
    * platforms that do not report it.
    */
   testMode?: boolean
+  /**
+   * What the deploy did with the manifest's `apiScopes`, placement and data
+   * access: granted, waiting for the owner, removed. Absent on platforms that
+   * do not send it.
+   */
+  requests?: DeployRequests
+  /**
+   * The app answers only on its preview address (`url`) until a person
+   * presses "Yayına al" on its page in the dashboard. Absent when it is not
+   * held or the platform does not report it.
+   */
+  productionHeld?: boolean
 }
 
 /** A newer CLI or SDK is available. Informational: it never blocks a deploy. */
@@ -219,6 +232,12 @@ export interface Capability {
   idempotent: boolean
   requiresPlugin: string | null
   notes: string[]
+  /**
+   * The app declared this operation's scope in `apiScopes` and the owner has
+   * not approved it yet: the call answers 403 until they do. Absent on
+   * platforms that list only held scopes.
+   */
+  pending?: boolean
 }
 
 /**

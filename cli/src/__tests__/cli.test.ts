@@ -16,6 +16,7 @@ import { collectAssets, contentTypeFor, isIgnoredAsset, parseAssetsIgnore } from
 import { runLink } from '../link'
 import { readSavedCliEnv, saveCliEnv, saveLoginCliEnv } from '../cli-env'
 import { runDeploy, TEST_MODE_NOTICE } from '../deploy'
+import { PRODUCTION_HELD_NOTICE } from '../requests'
 import {
   collectSourceFiles,
   MAX_SOURCE_BYTES,
@@ -770,6 +771,87 @@ describe('runDeploy', () => {
     expect(lines).not.toContain(TEST_MODE_NOTICE)
   })
 
+  it('prints what the deploy granted, what waits for the owner and the app page', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt('meet.example.com', {
+        requests: {
+          granted: ['products:read'],
+          pending: [
+            { kind: 'scope', value: 'customers:read', reason: 'Show past bookings' },
+            { kind: 'placement', value: 'portal', dataAccess: 'customer' },
+          ],
+          removed: ['orders:read'],
+          appPageUrl: 'https://app.example.com/business/apps/a1?tab=setup',
+        },
+      }),
+    ])
+    const lines: string[] = []
+
+    const result = await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('  Granted: products:read')
+    expect(lines).toContain('    - scope customers:read ("Show past bookings")')
+    expect(lines).toContain('    - placement portal, data access customer')
+    expect(lines).toContain('  Removed (no longer declared): orders:read')
+    expect(lines).toContain(
+      '  The business owner approves them on the app page in the dashboard: https://app.example.com/business/apps/a1?tab=setup',
+    )
+    expect(result.requests?.granted).toEqual(['products:read'])
+  })
+
+  it('says a held app is only on its preview address', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([
+      liveAt('preview--env1.example.com', {
+        url: 'https://preview--env1.example.com',
+        productionHeld: true,
+      }),
+    ])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).toContain('Preview: https://preview--env1.example.com')
+    expect(lines).toContain(PRODUCTION_HELD_NOTICE)
+    expect(lines.some((line) => line.startsWith('Live'))).toBe(false)
+  })
+
+  it('prints no permissions block when the platform sends no requests', async () => {
+    scaffold()
+    const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')])
+    const lines: string[] = []
+
+    await runDeploy({
+      cwd: dir,
+      cliEnv: 'local',
+      env: {},
+      source: false,
+      fetchImpl,
+      runBuild: () => {},
+      log: (m) => lines.push(m),
+    })
+
+    expect(lines).not.toContain('Permissions:')
+    expect(lines).not.toContain(PRODUCTION_HELD_NOTICE)
+  })
+
   it('prints the address the platform reports and waits for that address', async () => {
     scaffold()
     let probed = 0
@@ -1209,6 +1291,17 @@ describe('renderAgents', () => {
       capabilities: [{ ...CAP_FIXTURE, id: 'orders.create', requiresPlugin: 'ecommerce' }],
     })
     expect(md).toContain('requires the `ecommerce` plugin')
+  })
+
+  it('marks an operation whose scope waits for the owner, and says only a person approves', () => {
+    const md = renderAgents({
+      appName: 'x',
+      capabilities: [{ ...CAP_FIXTURE, pending: true }],
+    })
+    expect(md).toContain("scope `reservations:write` · waiting for the owner's approval")
+    expect(md).toContain('apiScopes')
+    expect(md).toContain('Only a person approves a request')
+    expect(md).toContain('"Yayına al"')
   })
 
   it('handles an empty capability list', () => {

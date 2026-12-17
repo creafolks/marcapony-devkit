@@ -66,6 +66,18 @@ export interface MarcaponyConfig {
    */
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'
   /**
+   * The API scopes the app's server key needs (`products:read`, ...), as
+   * names or `{ scope, reason }`; at most 50. Declared means requested: each
+   * deploy grants the scopes that only read published storefront data (or,
+   * in the portal, only the signed-in person's own data) and turns every
+   * other one into a request the business owner approves on the app's page in
+   * the dashboard. A scope an earlier deploy declared and this one does not is
+   * removed; scopes the owner added in the dashboard stay. Omitted leaves the
+   * app's scopes alone. The platform checks the names, not the CLI.
+   * Version 2.
+   */
+  apiScopes?: Array<string | { scope: string; reason?: string }>
+  /**
    * The app is the page a reservation invite link opens: it reads the token
    * from the address fragment (`#invite=<token>`) and calls
    * `reservationInvites.get` and `book`. Without this, an app that holds the
