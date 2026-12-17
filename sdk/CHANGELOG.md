@@ -4,7 +4,7 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
-## [Unreleased]
+## [0.24.0] - 2026-12-17
 
 ### Added
 
