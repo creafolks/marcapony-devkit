@@ -53,7 +53,7 @@ import {
   type PushSourceOptions,
 } from './source.js'
 import { formatSourceUsage, isOverSourceLimit } from './usage.js'
-import { PRODUCTION_HELD_NOTICE, deployRequestsLines } from './requests.js'
+import { PRODUCTION_HELD_NOTICE, apiScopesProblem, deployRequestsLines } from './requests.js'
 import { cliFetch, projectSdkVersion } from './client-info.js'
 import { noteServerCliNotice } from './update-check.js'
 
@@ -162,6 +162,12 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidEventsAndActions(config)
   refuseInvalidBundle(config)
   refuseInvalidReservationInvites(config)
+  const scopesProblem = apiScopesProblem(config)
+  if (scopesProblem) {
+    throw new CliError(`${CONFIG_FILE} has a problem: ${scopesProblem}`, {
+      code: 'validation_failed',
+    })
+  }
 
   const apiRoot = resolveApiRoot(options.cliEnv)
   const apiKey = await resolveDeployKey({ cwd: options.cwd, env: options.env, apiRoot, fetchImpl })

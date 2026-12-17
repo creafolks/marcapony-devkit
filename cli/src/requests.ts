@@ -67,6 +67,19 @@ export function deployRequestsLines(requests: DeployRequests | null | undefined)
 export const PRODUCTION_HELD_NOTICE =
   'This app is only on its preview address. It goes on the business\'s own address after a person presses "Yayına al" on the app page in the dashboard.'
 
+/**
+ * The first manifest format sends only a fixed set of fields, so `apiScopes`
+ * in it would never reach the platform: no grant, no request and no message.
+ */
+export function apiScopesProblem(config: {
+  manifest?: number
+  apiScopes?: unknown
+}): string | null {
+  if (config.apiScopes === undefined) return null
+  if (config.manifest === 2 || config.manifest === 3) return null
+  return 'apiScopes needs "manifest": 2'
+}
+
 function describePending(request: PendingRequest): string {
   switch (request.kind) {
     case 'scope': {

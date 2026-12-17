@@ -881,6 +881,26 @@ describe('runDeploy', () => {
     expect(lines.some((line) => line.startsWith('Live'))).toBe(false)
   })
 
+  it('refuses apiScopes in a version 1 manifest before the build', async () => {
+    scaffold({ apiScopes: ['products:read'] })
+    const { fetch: fetchImpl, calls } = makeFetch([])
+    const built: string[] = []
+
+    await expect(
+      runDeploy({
+        cwd: dir,
+        cliEnv: 'local',
+        env: {},
+        source: false,
+        fetchImpl,
+        runBuild: (cmd) => built.push(cmd),
+        log: () => {},
+      }),
+    ).rejects.toThrow('apiScopes needs "manifest": 2')
+    expect(built).toEqual([])
+    expect(calls).toHaveLength(0)
+  })
+
   it('prints no permissions block when the platform sends no requests', async () => {
     scaffold()
     const { fetch: fetchImpl } = makeFetch([liveAt('meet.example.com')])
