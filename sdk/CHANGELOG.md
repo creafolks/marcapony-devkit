@@ -4,6 +4,19 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.25.0] - 2026-12-17
+
+### Added
+
+- `ScopePendingError`, a subclass of `InsufficientScopeError`: the app declared
+  the scope in `apiScopes` and the business owner has not approved it yet
+  (`insufficient_scope` with `details.pending: true`). Code that catches
+  `InsufficientScopeError` keeps working.
+- `SimulatedWrite.scopePending`: a test-mode write whose scope is still
+  waiting for the owner's approval.
+
+These need a platform release that is not live yet.
+
 ## [0.24.0] - 2026-12-17
 
 ### Added
@@ -15,12 +28,9 @@ minor release may contain breaking changes; each one is listed below.
   role).
 - `Identity.staffRole`: the staff role the person acts under, or null.
 - Types `CustomerPass` and `VerifiedCustomerPass`.
-- `ScopePendingError`, a subclass of `InsufficientScopeError`: the app declared
-  the scope in `apiScopes` and the business owner has not approved it yet
-  (`insufficient_scope` with `details.pending: true`). Code that catches
-  `InsufficientScopeError` keeps working.
-- `SimulatedWrite.scopePending`: a test-mode write whose scope is still
-  waiting for the owner's approval.
+- `libraryItems.write(key, version)`: the app's server writes a new version of
+  a library item the app declared in `libraryItems` (manifest 3). In test mode
+  the write reaches the item and its drafts and answers `testMode: true`.
 
 These need a platform release that is not live yet.
 

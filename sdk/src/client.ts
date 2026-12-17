@@ -24,6 +24,7 @@ import {
 } from './resources/catalog.js'
 import { customersResource, type CustomersResource } from './resources/customers.js'
 import { eventsResource, type EventsResource } from './resources/events.js'
+import { libraryItemsResource, type LibraryItemsResource } from './resources/library-items.js'
 import {
   formSubmissionsResource,
   type FormSubmissionsResource,
@@ -129,6 +130,12 @@ export interface MarcaponyClient {
    */
   events: EventsResource
   /**
+   * The app's business library items that it writes per account
+   * (`libraryItems` in marcapony.json without `component`). Server only,
+   * with the `library:write` permission.
+   */
+  libraryItems: LibraryItemsResource
+  /**
    * The app's shared collections, without a signed-in person: any `public`
    * collection, and writes to one whose `write` lists `"server"`. Use
    * `forRequest(request).records` for a `signed_in` collection. A public read
@@ -230,6 +237,7 @@ function buildClient(parts: ClientParts): MarcaponyClient {
     media: mediaResource(t),
     personas: personasResource(t),
     events: eventsResource(t),
+    libraryItems: libraryItemsResource(t),
     records: recordsResource(t, 'shared'),
   }
   partsByClient.set(client, parts)

@@ -90,14 +90,19 @@ export function collectAssets(
   root: string,
   /** Version 2: `public.ignore` from marcapony.json, which replaces `.assetsignore`. */
   ignore?: string[],
+  /** Paths under `root` that are never public whatever the ignore rules say, such as `library`. */
+  alwaysExcluded: string[] = [],
 ): CollectedAsset[] {
   const out: CollectedAsset[] = []
   const ignorePath = join(root, ASSETS_IGNORE_FILE)
-  const patterns = ignore
-    ? parseAssetsIgnore(ignore.join('\n'))
-    : existsSync(ignorePath)
-      ? parseAssetsIgnore(readFileSync(ignorePath, 'utf8'))
-      : []
+  const patterns = [
+    ...(ignore
+      ? parseAssetsIgnore(ignore.join('\n'))
+      : existsSync(ignorePath)
+        ? parseAssetsIgnore(readFileSync(ignorePath, 'utf8'))
+        : []),
+    ...alwaysExcluded,
+  ]
 
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir)) {
