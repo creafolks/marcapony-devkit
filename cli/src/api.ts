@@ -47,6 +47,21 @@ export interface DeploymentView {
    * platforms that do not report it.
    */
   testMode?: boolean
+  /**
+   * What a deploy of the app's primary environment did with its
+   * `libraryItems`: the keys it reserved as new library items, and why a
+   * reservation failed (the deploy itself still succeeded). Absent when the
+   * platform did not reserve anything or does not report it.
+   */
+  libraryItems?: LibraryItemsReservation
+}
+
+/** The library items a deploy reserved in the account. */
+export interface LibraryItemsReservation {
+  /** Keys reserved by this deploy; keys reserved before are not listed. */
+  reserved: string[]
+  /** Why reserving failed, or null. The panel's "Apply" on the app page retries it. */
+  failed: { code: string; message: string } | null
 }
 
 /** A newer CLI or SDK is available. Informational: it never blocks a deploy. */
@@ -65,6 +80,12 @@ export interface DeploymentRequest {
   compatibilityFlags?: string[]
   vars?: Record<string, string>
   assets?: Array<{ path: string; content: string; contentType: string }>
+  /**
+   * The packaged components of a version 3 manifest's `libraryItems`:
+   * `library/<key>/<file>` with the file's UTF-8 text. Stored with the
+   * deployment and part of its bundle hash; never served as public files.
+   */
+  libraryFiles?: Array<{ path: string; content: string }>
   assetsConfig?: Record<string, unknown>
   placement?: 'portal' | 'public' | 'dashboard'
   dataAccess?: 'account' | 'visitor' | 'customer' | 'team'

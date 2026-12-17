@@ -1,3 +1,5 @@
+import type { LibraryItemDiagnostics } from './types/library-items.js'
+
 export interface ApiFieldError {
   field: string
   message: string
@@ -12,6 +14,11 @@ export class MarcaponyError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: ApiFieldError[]
+  /**
+   * What the platform sent with the error beyond the message, such as the
+   * findings of a refused library item version; null when it sent nothing.
+   */
+  readonly details: Record<string, unknown> | null = null
 
   constructor(status: number, code: string, message: string, fields: ApiFieldError[] = []) {
     super(message)
@@ -79,6 +86,33 @@ export class CollectionFullError extends MarcaponyError {}
 export class ServerError extends MarcaponyError {}
 
 /**
+ * A library item version that did not compile (`compile_failed`, status
+ * 422). The item is unchanged; `diagnostics` carries the compiler's findings.
+ */
+export class LibraryCompileError extends ValidationError {
+  get diagnostics(): LibraryItemDiagnostics {
+    return (this.details ?? {}) as LibraryItemDiagnostics
+  }
+}
+
+/**
+ * A library item version that removes or retypes an input a placed section
+ * fills, or adds one without a default (`incompatible_inputs`, status 422).
+ * Keep the old inputs and add new keys instead.
+ */
+export class IncompatibleInputsError extends ValidationError {
+  get diagnostics(): LibraryItemDiagnostics {
+    return (this.details ?? {}) as LibraryItemDiagnostics
+  }
+}
+
+/**
+ * A library item that ships with the app's releases (`package_item`, status
+ * 409): its versions come from the package, not from `libraryItems.write()`.
+ */
+export class PackageItemError extends ConflictError {}
+
+/**
  * The character cannot answer this app right now: it is switched off, paused,
  * not enabled for apps, or characters are paused platform-wide
  * (`persona_unavailable`, `feature_paused`). Show something like "the
@@ -136,6 +170,9 @@ const ERROR_BY_CODE: Record<
   plugin_required: PluginRequiredError,
   tier_limit_exceeded: TierLimitError,
   conflict: ConflictError,
+  package_item: PackageItemError,
+  compile_failed: LibraryCompileError,
+  incompatible_inputs: IncompatibleInputsError,
   slot_taken: ConflictError,
   change_window_closed: ConflictError,
   invite_expired: InviteExpiredError,
@@ -216,7 +253,10 @@ export function errorFromResponse(
     // must not become a negative sleep — fall back to exponential backoff.
     const parsed = retryAfterHeader === null ? NaN : Number(retryAfterHeader)
     const retryAfter = Number.isFinite(parsed) && parsed >= 0 ? parsed : null
-    return new RateLimitError(status, code, message, fields, retryAfter)
+    return withDetails(
+      new RateLimitError(status, code, message, fields, retryAfter),
+      body?.error?.details,
+    )
   }
 
   if (code === 'insufficient_scope') {
@@ -230,7 +270,18 @@ export function errorFromResponse(
   }
 
   const ErrorClass = ERROR_BY_CODE[code] ?? MarcaponyError
-  return new ErrorClass(status, code, message, fields)
+  return withDetails(new ErrorClass(status, code, message, fields), body?.error?.details)
+}
+
+/** Sets the platform's `details` on an error made from a response. */
+function withDetails<E extends MarcaponyError>(
+  error: E,
+  details: Record<string, unknown> | undefined,
+): E {
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    ;(error as { details: Record<string, unknown> | null }).details = details
+  }
+  return error
 }
 
 /**

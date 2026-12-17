@@ -108,14 +108,14 @@ export function migrateConfig(cwd: string, v1: MarcaponyConfig): MigrateResult {
 
 /**
  * A version 2 manifest as version 3. Version 3 only adds fields (the install
- * bundle: `segments`, `emailTemplates`, `automationTemplates`), so nothing
- * else changes. Pure.
+ * bundle: `segments`, `emailTemplates`, `automationTemplates`, and the
+ * business library's `libraryItems`), so nothing else changes. Pure.
  */
 export function migrateToV3(v2: MarcaponyConfig): MigrateResult {
   return {
     config: { ...v2, manifest: 3 },
     changes: [
-      'manifest 2 -> 3: segments, emailTemplates and automationTemplates can now be declared',
+      'manifest 2 -> 3: segments, emailTemplates, automationTemplates and libraryItems can now be declared',
     ],
     notes: [],
   }

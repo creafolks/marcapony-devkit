@@ -430,6 +430,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `segments`           | no       | Version 3: customer segment presets the owner can install; see "Automation templates" |
 | `emailTemplates`     | no       | Version 3: e-mail templates the app's automation templates send                 |
 | `automationTemplates`| no       | Version 3: ready-made automation rules the owner installs as drafts; see "Automation templates" |
+| `libraryItems`       | no       | Version 3: components the app contributes to the business library; see "Library items" |
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
@@ -521,6 +522,64 @@ account. `npx marcapony app migrate-config` moves a version 2 file to version 3.
 `marcapony app deploy` checks the keys, the placeholders and the commercial
 rules before the build; Marcapony checks the rule itself at deploy and again at
 install.
+
+### Library items
+
+Version 3 of `marcapony.json` lets an app contribute components to the
+account's business library. The owner places one on any page like any other
+library item, and it takes the site's theme. An item reaches the site through
+the owner's publish, never on its own.
+
+```json
+{
+  "manifest": 3,
+  "libraryItems": [
+    { "key": "price-list", "title": { "tr": "Fiyat listesi", "en": "Price list" } }
+  ]
+}
+```
+
+- **`key`**: lowercase letters, digits and `-`, unique, at most 48
+  characters. **`title`**: the name in the library, `tr` required. At most 20
+  items.
+- **An item the app writes** (no `component`) is filled in per account by the
+  app's server with `mp.libraryItems.write(key, { sourceJsx, sourceCss,
+  inputs, previewInputs })` from `marcapony-sdk`. Declaring one gives the
+  app's key the `library:write` permission on the next deploy. For an app of
+  the account's own, a deploy of the primary environment also reserves every
+  new key as an item in the business library, and prints the keys it
+  reserved; there is no separate step. If reserving fails, the deploy still
+  goes live and prints a warning, and "Apply" on the app page retries it. The
+  write works from the server of an account-wide app on its primary
+  environment. Until the first write the item is a placeholder that the owner
+  can already place and that shows nothing on the live site.
+- **In test mode** a write is applied for real: the item gets the version and
+  the drafts of the sections placed from it are updated, so you see the
+  component in the page builder. It never goes live on its own, and the
+  dashboard marks the item as written in test mode until a live-mode write
+  replaces it.
+- **A packaged item** (`"component": "library/<key>"`) ships with the app.
+  Only a Marcapony listing may package one; for an app of your own the
+  platform refuses `component` before the build, because its items are
+  written per account. The folder holds:
+
+  | File                         | Required | Limit  |
+  | ---------------------------- | -------- | ------ |
+  | `library/<key>/component.jsx` | yes     | 200 KB |
+  | `library/<key>/component.css` | yes (may be empty) | 100 KB |
+  | `library/<key>/inputs.json`   | yes, at most 50 inputs | 100 KB |
+  | `library/<key>/preview.json`  | with `"previewInputs": "library/<key>/preview.json"` | 100 KB |
+
+  `inputs.json` lists the component's typed inputs in the library item input
+  format (`[{ "key": "title", "type": "text", "label": "Title", "value":
+  "Prices" }]`); `preview.json` holds input values for the library thumbnail.
+
+`marcapony app deploy` checks the items and reads the packaged files before the
+build: every required file is there, under its limit, UTF-8 text, and the JSON
+files parse. It sends them with the deployment, where they count in the
+bundle hash. In an app that packages a component, `library/` is never
+uploaded as public files, even when the public directory contains it. Marcapony lints and compiles every version
+before it reaches an account.
 
 ### Sign-in
 

@@ -77,7 +77,8 @@ The owner turns test mode off in the dashboard.
 ## Errors, retries and rate limits
 
 Every non-2xx response throws a subclass of `MarcaponyError` with `status`,
-`code` and `fields`: `ValidationError`, `InsufficientScopeError`,
+`code`, `fields` and `details` (what the platform sent beyond the message, or
+null): `ValidationError`, `InsufficientScopeError`,
 `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `InviteExpiredError`,
 `RateLimitError`,
 `TierLimitError`, `PluginRequiredError`, `UnauthorizedError`, `ServerError`.
@@ -938,6 +939,71 @@ app.all('/_actions/*', (c) => {
 - **Limits.** A call must answer within 10 seconds, and the body and the
   answer are at most 64 KB each. Three failed runs in a row pause the
   automation.
+
+## Library items
+
+An app can contribute components to the account's business library
+(`libraryItems` in `marcapony.json`, version 3); the owner places them on
+pages. For an item declared without `component`, the app's server sends each
+version itself:
+
+```ts
+import { IncompatibleInputsError, LibraryCompileError, ValidationError } from 'marcapony-sdk'
+
+try {
+  const result = await mp.libraryItems.write(
+    'price-list',
+    {
+      sourceJsx: 'export default function PriceList({ title }) { return <h2>{title}</h2> }',
+      sourceCss: 'h2 { margin: 0 }',
+      inputs: [{ key: 'title', type: 'text', label: 'Title', value: 'Prices' }],
+      previewInputs: { title: 'Our prices' },
+    },
+    { idempotencyKey: `price-list-${revision}` },
+  )
+  if (!result.simulated && result.failedPlacements.length > 0) {
+    // These placed sections did not compile with their own inputs and keep the previous version.
+  }
+} catch (error) {
+  if (error instanceof LibraryCompileError) console.error(error.diagnostics.compile)
+  else if (error instanceof IncompatibleInputsError) console.error(error.diagnostics.incompatible)
+  else if (error instanceof ValidationError) console.error(error.details)
+  else throw error
+}
+```
+
+- **Body.** `sourceJsx` (at most 200 KB), `sourceCss` (at most 100 KB,
+  default empty), `inputs` (at most 50, the library item input format, the
+  same as a packaged `inputs.json`) and optional `previewInputs`, values for
+  the library thumbnail and the check compile; each of its keys is one of
+  `inputs`.
+- **Answer.** `{ id, key, version, state, unchanged, sectionsUpdated,
+  failedPlacements }`. The version reaches the drafts of every section placed
+  from the item; the live site changes when the owner publishes. Sending the
+  component the item already holds changes nothing (`unchanged: true`). In
+  test mode the write is applied for real, unlike other test-mode writes:
+  the item and the drafts of its placed sections get the version, so you can
+  see it in the page builder, and the answer carries `testMode: true`. A
+  test-mode version never goes live on its own; the dashboard marks it until
+  a live-mode write replaces it.
+- **Refusals.** A refused version leaves the item as it was.
+  `ValidationError` (422 `validation_failed`): the lint, the AST check or the
+  inputs, with the finding in `details` (`lint`, `ast`, `inputs` or
+  `templateFeature`). `LibraryCompileError` (422 `compile_failed`): the check
+  compile, with `compile` and `diagnostics`. `IncompatibleInputsError` (422
+  `incompatible_inputs`): the version removes or retypes an input, a group
+  field or a select option that a placed section fills (`incompatible`), or
+  adds an input without a default `value` (`withoutDefault`); keep the old
+  keys and add new ones instead. `PackageItemError` (409 `package_item`): the
+  item ships with the app's releases. `NotFoundError`: the key is not
+  declared in the app's live `marcapony.json`, or its item was removed (deploy
+  again, or use "Apply" on the app page to recreate it).
+  `RateLimitError`: more than 10 writes per item or 60 per account in an
+  hour.
+- **Who.** The `library:write` permission, which a deploy that declares an
+  item without `component` gives the app's key; the server of an
+  account-wide app; the key of the app's primary environment; and only a
+  Marcapony listing or an app of the account itself.
 
 ## License
 

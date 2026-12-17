@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { collectAssets } from './assets.js'
 import {
   CliError,
@@ -18,6 +18,7 @@ import {
   type DeploymentSource,
   type DeployNotice,
   type DeploymentView,
+  type LibraryItemsReservation,
   type SourceHead,
 } from './api.js'
 import {
@@ -27,6 +28,13 @@ import {
 } from './collections.js'
 import { signInProblems } from './sign-in.js'
 import { bundleProblems } from './bundle.js'
+import {
+  LIBRARY_DIR,
+  collectLibraryFiles,
+  libraryItemProblems,
+  sortLibraryFiles,
+  type LibraryFilePayload,
+} from './library.js'
 import { dashboardProblems } from './dashboard.js'
 import { eventActionProblems } from './events-actions.js'
 import {
@@ -160,6 +168,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidDashboard(config)
   refuseInvalidEventsAndActions(config)
   refuseInvalidBundle(config)
+  refuseInvalidLibraryItems(config)
   refuseInvalidReservationInvites(config)
 
   const apiRoot = resolveApiRoot(options.cliEnv)
@@ -205,6 +214,10 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     )
   }
 
+  // The packaged library components are source, not build output: read and
+  // checked before the build, so a missing file costs no build.
+  const libraryFiles = readLibraryFiles(options.cwd, config)
+
   // 3. The build. No credential of ours exists in the process yet.
   log(`Building: ${config.build}`)
   ;(options.runBuild ?? defaultRunBuild)(config.build, options.cwd)
@@ -233,6 +246,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     assets = collectAssets(
       assetsPath,
       isManifestV2(config) ? (config.public?.ignore ?? []) : undefined,
+      packagesLibrary(config) ? libraryExclusion(options.cwd, assetsPath) : [],
     )
     log(`Uploading the server + ${assets.length} public file(s)`)
   } else {
@@ -251,7 +265,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
       files: sourceFiles,
       parent,
       log,
-      bundleHash: bundleHashOf(workerBytes, assets ?? []),
+      bundleHash: bundleHashOf(workerBytes, assets ?? [], libraryFiles),
     })
   } else if (sourceFiles) {
     log('Source not saved: no files left after the ignore rules')
@@ -273,6 +287,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
       {
         worker: { main: 'index.js', content: worker, encoding: 'base64' },
         ...(assets ? { assets } : {}),
+        ...(libraryFiles.length > 0 ? { libraryFiles } : {}),
         ...runtimeFieldsOf(config),
         ...(source ? { source } : {}),
         ...(base !== undefined ? { baseSourceRef: base } : {}),
@@ -303,6 +318,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   // A poll answers with the deployment alone; what the deploy said comes from its own answer.
   const warnings = deployment.warnings ?? []
   const notices = deployment.notices ?? []
+  const answeredLibrary = deployment.libraryItems
   if (notices.some((notice) => notice.kind === 'cli_update')) noteServerCliNotice()
 
   const sleep = options.sleep ?? defaultSleep
@@ -351,6 +367,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
     log(`Live (deployment ${deployment.id})`)
   }
   if (deployment.testMode === true) log(TEST_MODE_NOTICE)
+  for (const line of libraryItemsLines(deployment.libraryItems ?? answeredLibrary)) log(line)
   if (options.checkKeyExpiry) {
     await warnIfKeyExpiring(apiRoot, apiKey, fetchImpl, log, options.now?.() ?? new Date())
   }
@@ -473,15 +490,19 @@ async function withReleaseHint<T>(direct: boolean, run: () => Promise<T>): Promi
 /**
  * The bundle's sha256 the way the platform computes it for the deployment:
  * the server module's bytes, then each public file's bytes in upload order,
- * as one stream. Paths are not part of it.
+ * then each library file's UTF-8 bytes in ascending path order, as one
+ * stream. Paths are not part of it, and a bundle without library files
+ * hashes as before.
  */
 export function bundleHashOf(
   workerBytes: Uint8Array,
   assets: ReadonlyArray<{ content: string }>,
+  libraryFiles: ReadonlyArray<LibraryFilePayload> = [],
 ): string {
   const hash = createHash('sha256')
   hash.update(workerBytes)
   for (const asset of assets) hash.update(Buffer.from(asset.content, 'base64'))
+  for (const file of sortLibraryFiles(libraryFiles)) hash.update(Buffer.from(file.content, 'utf8'))
   return hash.digest('hex')
 }
 
@@ -566,6 +587,65 @@ function refuseInvalidBundle(config: MarcaponyConfig): void {
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with the install bundle:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
+}
+
+/** A mistake in `libraryItems` is reported before the build too. */
+function refuseInvalidLibraryItems(config: MarcaponyConfig): void {
+  const problems = libraryItemProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with libraryItems:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** The packaged components under `library/`, checked; empty when no item ships one. */
+function readLibraryFiles(cwd: string, config: MarcaponyConfig): LibraryFilePayload[] {
+  const collected = collectLibraryFiles(cwd, config.libraryItems)
+  if (collected.ok) return collected.files
+  const { problems } = collected
+  throw new CliError(
+    `The library components have ${problems.length === 1 ? 'a problem' : 'problems'}:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/**
+ * What a deploy says about the library items it reserved: the new keys, and
+ * a warning when reserving failed. Nothing when the platform sent no report.
+ */
+export function libraryItemsLines(report: LibraryItemsReservation | null | undefined): string[] {
+  if (!report || typeof report !== 'object') return []
+  const lines: string[] = []
+  const reserved = Array.isArray(report.reserved) ? report.reserved : []
+  if (reserved.length > 0) {
+    lines.push(
+      `Library items reserved: ${reserved.join(', ')}. The owner can place them now; they show on the site once the app writes a version.`,
+    )
+  }
+  if (report.failed) {
+    lines.push(
+      `Warning: the deploy went live, but its library items could not be reserved (${report.failed.code}: ${report.failed.message}). Retry with "Apply" on the app page in the dashboard.`,
+    )
+  }
+  return lines
+}
+
+/** Whether the manifest ships a component under `library/` (an item with `component`). */
+function packagesLibrary(config: MarcaponyConfig): boolean {
+  return (config.libraryItems ?? []).some((item) => item.component !== undefined)
+}
+
+/**
+ * In an app that packages library components, `library/` holds their source
+ * and is never a public file. When the public directory contains it (a
+ * project that serves its root), it is left out; the pattern is relative to
+ * the public directory.
+ */
+export function libraryExclusion(cwd: string, publicDir: string): string[] {
+  const path = relative(publicDir, join(cwd, LIBRARY_DIR))
+  if (path === '' || path.startsWith('..') || isAbsolute(path)) return []
+  return [path.split(sep).join('/')]
 }
 
 /**
