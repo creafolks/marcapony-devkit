@@ -10,7 +10,7 @@ Create the app under **My Apps** with:
 
 - **Placement:** portal (`"placement": "portal"`)
 - **Data access:** team (`"dataAccess": "team"`)
-- **Scopes:** `reservations:read`, `reservations:write`
+- **Scopes:** `site:read`, `reservations:read`, `reservations:write`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page
 - **Plugin:** the account needs reservations enabled
 - **Permissions** (declared in `marcapony.json`; choose which members get them):
   - `view`, "See reservations": `reservations.read`

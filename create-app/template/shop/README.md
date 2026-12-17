@@ -11,7 +11,8 @@ Create the app under **My Apps** with:
 - **Placement:** public (`"placement": "public"`)
 - **Data access:** account. Creating a payment link is not available to visitor
   apps, so set this in the dashboard; a deploy cannot widen it.
-- **Scopes:** `products:read`, `site:read`, `payment-links:write`. Grant nothing
+- **Scopes:** `products:read`, `site:read`, `payment-links:write`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page.
+  Checkout works once the owner approves `payment-links:write`. Declare nothing
   else: with account data access, the key reaches everything its scopes allow.
 - **Plugin:** the account needs payment links enabled
 - **Permissions:** none

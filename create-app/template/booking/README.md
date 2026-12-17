@@ -9,7 +9,8 @@ Create the app under **My Apps** with:
 
 - **Placement:** customer portal (`"placement": "portal"`)
 - **Data access:** customer (`"dataAccess": "customer"`)
-- **Scopes:** `reservations:read`, `reservations:write`
+- **Scopes:** `site:read`, `reservations:read`, `reservations:write`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page.
+  Booking and cancelling (`reservations:write`) work once the owner approves it
 - **Plugin:** the account needs reservations enabled
 - **Permissions** (declared in `marcapony.json`; choose who gets them):
   - `view-bookings`, "See my appointments": `reservations.own.read`

@@ -14,8 +14,9 @@ streams its answers as they are written.
    - **Placement:** public (`"placement": "public"`)
    - **Data access:** visitor. Characters only read what the business has
      published, so they work with any data access; choose the narrowest.
-   - **Scopes:** none to choose. Granting the character to the app (next
-     step) adds `personas:chat`.
+   - **Scopes:** none to choose. `site:read` (the site theme) is declared in
+     `apiScopes` in `marcapony.json` and requested at the first deploy, and
+     granting the character to the app (next step) adds `personas:chat`.
    - **Permissions:** none
 3. Grant the character to this app in the character's settings ("Apps that can
    use this character"). That adds the `personas:chat` scope to the app's keys

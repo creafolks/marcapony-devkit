@@ -10,7 +10,8 @@ Create the app under **My Apps** with:
 
 - **Placement:** customer portal (`"placement": "portal"`)
 - **Data access:** customer (`"dataAccess": "customer"`)
-- **Scopes:** none
+- **Scopes:** none to choose. `site:read` (the site theme) is declared in `apiScopes`
+  in `marcapony.json`, and the score records come with `collections`
 - **Permissions** (declared in `marcapony.json`; choose who gets them):
   - `keep-score`, "Save my best score": `records.own.read`, `records.own.write`.
     Give it to every customer, or the score is not saved.
