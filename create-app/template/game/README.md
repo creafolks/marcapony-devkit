@@ -8,7 +8,8 @@ app's own screen, and the portal's full sign-in page.
 
 Create the app under **My Apps** with:
 
-- **Placement:** customer portal (`"placement": "portal"`)
+- **Placement:** public, with sign-in through the portal's accounts
+  (`"placement": "public"`, `"accounts": "portal"`)
 - **Data access:** customer (`"dataAccess": "customer"`)
 - **Scopes:** none to choose. `site:read` (the site theme) is declared in `apiScopes`
   in `marcapony.json`, and the score records come with `collections`
@@ -16,9 +17,11 @@ Create the app under **My Apps** with:
   - `keep-score`, "Save my best score": `records.own.read`, `records.own.write`.
     Give it to every customer, or the score is not saved.
 
-`"signIn": "optional"` in `marcapony.json` is what lets a visitor open the app
-without an account. It needs `"runtime": "2026-12"` or newer and the app's own
-address (the one `bun run deploy` prints).
+`"accounts": "portal"` on a public app is what lets a visitor open the app
+without an account and sign in with the business's portal account when they
+want to. The app stays on its own address and is not listed in the customer
+portal. Sign-in from the app needs `"runtime": "2026-12"` or newer and the
+app's own address (the one `bun run deploy` prints).
 
 ## Routes
 
@@ -64,8 +67,7 @@ round trip ends at the same prompt.
 2. `signInScreen` in `marcapony.json`: the title, text, logo and background of
    the sign-in page for visitors who come from this app. Put the images in
    `public/` and name them by path, such as `"/logo.svg"`.
-3. The menu title in `marcapony.json` (`portal.title`).
-4. Test sign-in on the deployed app: locally there are no sign-in routes and
+3. Test sign-in on the deployed app: locally there are no sign-in routes and
    nobody is signed in, so the game is played without an account.
 
 ## Develop and publish

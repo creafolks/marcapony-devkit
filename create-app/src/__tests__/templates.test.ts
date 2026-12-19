@@ -227,16 +227,18 @@ describe('the portal templates', () => {
     expect(read('shop').placement).toBe('public')
   })
 
-  it('include one that opens without sign-in on a runtime with the sign-in routes', () => {
+  it('include a public one with portal accounts on a runtime with the sign-in routes', () => {
     const game = JSON.parse(
       readFileSync(join(ROOT, 'game', 'marcapony.json'), 'utf8'),
     ) as TemplateConfig
     expect(game).toMatchObject({
-      placement: 'portal',
+      placement: 'public',
+      accounts: 'portal',
       dataAccess: 'customer',
-      signIn: 'optional',
       runtime: '2026-12',
     })
+    expect(game.signIn).toBeUndefined()
+    expect(game.portal).toBeUndefined()
     expect(readFileSync(join(ROOT, 'game', 'src/ui/App.tsx'), 'utf8')).toContain(
       "from 'marcapony-sdk/browser'",
     )

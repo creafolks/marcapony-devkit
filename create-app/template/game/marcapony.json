@@ -12,10 +12,10 @@
   },
   "runtime": "2026-12",
   "ignore": ["coverage/", "*.log"],
-  "placement": "portal",
+  "placement": "public",
+  "accounts": "portal",
   "dataAccess": "customer",
   "apiScopes": ["site:read"],
-  "signIn": "optional",
   "signInScreen": {
     "title": "Keep your best score",
     "text": "Sign in and your best round is saved for next time."
@@ -34,8 +34,5 @@
       "write": "own",
       "maxRows": 10
     }
-  ],
-  "portal": {
-    "title": "Game"
-  }
+  ]
 }
