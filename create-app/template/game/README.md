@@ -52,13 +52,18 @@ The server never sees a password, a code or the session. It asks
 ## Running under the site mount
 
 The app is also served under the business's site at `/_apps/<slug>/`. There
-only the hosted sign-in page exists: the e-mail code routes and sign-out are
-not served, so the game offers the "Sign in" link, which comes back to the page
-the visitor was on (the default `returnTo`), and learns who signed in from
-`GET /api/me`. Signing out is not offered under the site mount; a visitor signs
-out on the app's own address. A visitor the business has not given the app to
-looks signed out there: the server gets no identity for them, so each sign-in
-round trip ends at the same prompt.
+only the hosted sign-in page exists for now: the e-mail code routes and
+sign-out are not served, so the game offers the "Sign in" link, which comes
+back to the page the visitor was on (the default `returnTo`), and learns who
+signed in from `GET /api/me`. Signing out is not offered under the site mount;
+a visitor signs out on the app's own address. A visitor the business has not
+given the app to looks signed out there: the server gets no identity for them,
+so each sign-in round trip ends at the same prompt.
+
+From `marcapony-sdk` 0.28 the ready-made `auth` finds the `/_apps/<slug>/`
+base by itself (this template still works it out in `src/ui/App.tsx`). Once
+the platform serves the e-mail code and sign-out routes under the site mount,
+the same sign-in code works there as on the app's own address.
 
 ## What to change first
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { auth, BrowserAuthError, createBrowserAuth } from '../browser'
+import { auth, BrowserAuthError, createBrowserAuth, detectAppBase } from '../browser'
 
 interface Call {
   url: string
@@ -114,10 +114,61 @@ describe('browser auth', () => {
 
   it('signs out with a JSON post', async () => {
     const { calls, auth: a } = stub(() => new Response(null, { status: 204 }))
-    await a.signOut()
+    expect(await a.signOut()).toEqual({ portalSignedOut: false })
     expect(calls[0]!.url).toBe('/_marcapony/auth/sign-out')
     expect(calls[0]!.init.method).toBe('POST')
     expect(calls[0]!.init.body).toBe('{}')
+  })
+
+  it('says when signing out also ended the site account session', async () => {
+    const ended = stub(() => json({ portalSignedOut: true }))
+    expect(await ended.auth.signOut()).toEqual({ portalSignedOut: true })
+    const kept = stub(() => json({ portalSignedOut: false }))
+    expect(await kept.auth.signOut()).toEqual({ portalSignedOut: false })
+    const other = stub(() => json({ ok: true }))
+    expect(await other.auth.signOut()).toEqual({ portalSignedOut: false })
+  })
+
+  it('says when the site account session could not be ended from the app', async () => {
+    const still = stub(() => json({ signedOut: false, reason: 'portal_session' }))
+    expect(await still.auth.signOut()).toEqual({
+      portalSignedOut: false,
+      signedOut: false,
+      reason: 'portal_session',
+    })
+  })
+
+  it('throws when the site account could not be reached on sign-out', async () => {
+    const down = stub(() => json({ error: 'unavailable' }, 503))
+    const failure = await down.auth
+      .signOut()
+      .then(() => null)
+      .catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(BrowserAuthError)
+    expect((failure as BrowserAuthError).status).toBe(503)
+  })
+
+  it('passes on where new visitors register when that is elsewhere', async () => {
+    const elsewhere = stub(() =>
+      json({
+        emailCode: true,
+        signUp: 'hosted',
+        google: false,
+        signUpUrl: 'https://accounts.example.com/register',
+      }),
+    )
+    expect(await elsewhere.auth.options()).toEqual({
+      emailCode: true,
+      signUp: 'hosted',
+      google: false,
+      signUpUrl: 'https://accounts.example.com/register',
+    })
+    const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
+    expect(await unsafe.auth.options()).toEqual({
+      emailCode: false,
+      signUp: 'hosted',
+      google: false,
+    })
   })
 
   it('throws a typed error for an unexpected status', async () => {
@@ -175,7 +226,7 @@ describe('browser auth', () => {
     try {
       globals.location = { pathname: '/_apps/game/play', search: '?level=2' }
       expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2Fplay%3Flevel%3D2')
-      expect(auth.signInUrl()).toBe('/_marcapony/sign-in?return=%2F_apps%2Fgame%2Fplay%3Flevel%3D2')
+      expect(auth.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2Fplay%3Flevel%3D2')
       globals.location = { pathname: '/_apps/game', search: '' }
       expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2F')
       globals.location = { pathname: '/_apps/gamers/play', search: '' }
@@ -185,5 +236,69 @@ describe('browser auth', () => {
     } finally {
       globals.location = before
     }
+  })
+})
+
+describe('detectAppBase', () => {
+  const globals = globalThis as { location?: unknown }
+
+  function at<T>(pathname: string | undefined, run: () => T): T {
+    const before = globals.location
+    try {
+      globals.location = pathname === undefined ? undefined : { pathname, search: '' }
+      return run()
+    } finally {
+      globals.location = before
+    }
+  }
+
+  it('finds the site mount of the page', () => {
+    expect(at('/_apps/x/', detectAppBase)).toBe('/_apps/x')
+    expect(at('/_apps/x', detectAppBase)).toBe('/_apps/x')
+    expect(at('/_apps/x-y/z', detectAppBase)).toBe('/_apps/x-y')
+  })
+
+  it('answers the root elsewhere', () => {
+    expect(at('/', detectAppBase)).toBe('')
+    expect(at('/_apps/', detectAppBase)).toBe('')
+    expect(at('/_apps', detectAppBase)).toBe('')
+    expect(at('/play/_apps/x', detectAppBase)).toBe('')
+    expect(at(undefined, detectAppBase)).toBe('')
+  })
+
+  it('refuses what is not a slug', () => {
+    expect(at('/_apps/X/', detectAppBase)).toBe('')
+    expect(at('/_apps/x-/', detectAppBase)).toBe('')
+    expect(at('/_apps/-x/', detectAppBase)).toBe('')
+    expect(at('/_apps/x--y/', detectAppBase)).toBe('')
+    expect(at('/_apps/x_y/', detectAppBase)).toBe('')
+  })
+
+  it('makes the default helpers call the mount', async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url))
+      return json({ signedIn: false })
+    }) as typeof globalThis.fetch
+    const detected = createBrowserAuth({ fetch: fetchImpl })
+    await at('/_apps/the-game/level/2', () => detected.me())
+    await at('/', () => detected.me())
+    expect(calls).toEqual(['/_apps/the-game/_marcapony/auth/me', '/_marcapony/auth/me'])
+    expect(at('/_apps/the-game/', () => auth.signInUrl({ returnTo: '/' }))).toBe(
+      '/_apps/the-game/_marcapony/sign-in?return=%2F',
+    )
+  })
+
+  it('lets an explicit base win', async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url))
+      return json({ signedIn: false })
+    }) as typeof globalThis.fetch
+    const root = createBrowserAuth({ base: '', fetch: fetchImpl })
+    const other = createBrowserAuth({ base: '/_apps/other/', fetch: fetchImpl })
+    await at('/_apps/the-game/', () => root.me())
+    await at('/_apps/the-game/', () => other.me())
+    expect(calls).toEqual(['/_marcapony/auth/me', '/_apps/other/_marcapony/auth/me'])
   })
 })
