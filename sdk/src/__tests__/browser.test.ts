@@ -164,7 +164,11 @@ describe('browser auth', () => {
       signUpUrl: 'https://accounts.example.com/register',
     })
     const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
-    expect(await unsafe.auth.options()).toEqual({ emailCode: false, signUp: 'hosted', google: false })
+    expect(await unsafe.auth.options()).toEqual({
+      emailCode: false,
+      signUp: 'hosted',
+      google: false,
+    })
   })
 
   it('throws a typed error for an unexpected status', async () => {
