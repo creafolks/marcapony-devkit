@@ -61,8 +61,9 @@ import {
 } from './resources/site.js'
 
 /**
- * A client acting as the signed-in person of one request. A customer (portal
- * visitor) uses `me`; a team member (member tool) uses the account groups.
+ * A client acting as the signed-in person of one request. A customer (a
+ * signed-in visitor of an app that uses portal accounts) uses `me`; a team
+ * member (member tool) uses the account groups.
  * Which one applies is fixed by the app: a customer-facing app only ever gets
  * customer identities and a team tool only member identities.
  *
@@ -92,9 +93,19 @@ export type SharedRecords = <T extends RecordData = RecordData>(
 ) => RecordCollectionClient<T>
 
 export interface MarcaponyClient {
-  /** Who is signed in on this request, or null. For display; the platform enforces access. */
+  /**
+   * Who is signed in on this request, or null. Only apps that use portal
+   * accounts (`"accounts": "portal"` on a public app, or a portal app) and
+   * dashboard apps receive one; null for a visitor who has not signed in or
+   * whom the business has not given the app. For display; the platform
+   * enforces access.
+   */
   identity: (request: Request) => Promise<Identity | null>
-  /** A client that acts as the signed-in person of this request: `me` for a customer, the account groups for a team member. */
+  /**
+   * A client that acts as the signed-in person of this request: `me` for a
+   * customer of an app that uses portal accounts, the account groups for a
+   * team member. Throws without an identity.
+   */
   forRequest: (request: Request) => ScopedClient
   site: SiteResource
   business: BusinessResource
