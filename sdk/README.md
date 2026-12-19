@@ -297,7 +297,10 @@ await auth.signOut()
 - `options().signUp` says what happens to an address without an account: `app`
   creates one when the code is correct, `hosted` means registration needs the
   full sign-in page (the business asks for more than an e-mail address), and
-  `closed` means the business invites its customers itself.
+  `closed` means the business invites its customers itself. With `hosted`,
+  `options().signUpUrl` may name a page on another domain where new visitors
+  register (a site whose customer accounts live on a domain of their own);
+  link new visitors there instead of the full sign-in page.
 - `verifyCode` answers `{ signedIn: false }` for a wrong, used or expired code,
   and for anything that is not six digits.
   Any other failure throws `BrowserAuthError` with the HTTP `status`.
@@ -313,6 +316,12 @@ await auth.signOut()
   customer account (they signed in there, not in the app) is signed out of
   that account too, and `portalSignedOut` is true: say "you are signed out of
   your account on this site". On the app's own hostname it is always false.
+  When the platform cannot end that session from the app, the answer is
+  `{ portalSignedOut: false, signedOut: false, reason: 'portal_session' }`:
+  the visitor is still signed in, so send them to their account page to sign
+  out. If the site's customer account cannot be reached, `signOut()` throws
+  `BrowserAuthError` with status 503; the app's own session is ended anyway,
+  so offer to try again.
 
 These routes are served by the platform under `/_marcapony/` on the app's
 address, for an app that uses portal accounts on runtime `2026-12` or newer. From that runtime on

@@ -20,7 +20,13 @@ minor release may contain breaking changes; each one is listed below.
 - `signOut()` resolves to `{ portalSignedOut: boolean }` instead of nothing:
   true when signing out under a site's address also ended the visitor's
   session in the site's customer account. A hand-written `BrowserAuth` stub
-  must return that object now.
+  must return that object now. When the visitor stays signed in through the
+  site's customer account, the answer also carries `signedOut: false` and
+  `reason: 'portal_session'`. A 503 answer (the site's customer account could
+  not be reached) throws `BrowserAuthError`. Type `SignOutResult`.
+- `options()` passes on `signUpUrl`, where new visitors register when
+  `signUp` is `hosted` and registration is on another domain. Only `http(s)`
+  addresses are passed on.
 
 The sign-in routes under a site's address need a platform release that is not
 live yet.
