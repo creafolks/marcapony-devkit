@@ -4,6 +4,27 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.28.0] - 2026-12-19
+
+### Added
+
+- `detectAppBase()` in `marcapony-sdk/browser`: `/_apps/<slug>` when the page
+  is on a site's app mount, `''` on the app's own hostname and on a server.
+
+### Changed
+
+- `createBrowserAuth()` without a `base`, and so the ready-made `auth`, reads
+  the page's address on each call and uses `detectAppBase()`. Code written for
+  the app's own hostname works unchanged under a site's `/_apps/<slug>`
+  address. An explicit `base` (`''` included) still wins.
+- `signOut()` resolves to `{ portalSignedOut: boolean }` instead of nothing:
+  true when signing out under a site's address also ended the visitor's
+  session in the site's customer account. A hand-written `BrowserAuth` stub
+  must return that object now.
+
+The sign-in routes under a site's address need a platform release that is not
+live yet.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added
