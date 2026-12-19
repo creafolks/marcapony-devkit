@@ -108,10 +108,8 @@ export interface MarcaponyConfig {
    * whose role the owner marked as a staff role). `staff` permissions go to
    * every staff role at once; `manager` ones are given one by one. Only staff
    * permissions may carry the staff grants `customers.staff.identify`,
-   * `customers.staff.search`, `records.customer.staff.read`,
-   * `records.customer.staff.write`, `records.shared.staff.read` and
-   * `records.shared.staff.write` (without a level these count as `manager`).
-   * Customers never get a staff permission.
+   * `records.shared.staff.read` and `records.shared.staff.write` (without a
+   * level these count as `manager`). Customers never get a staff permission.
    */
   permissions?: Array<{
     id: string
