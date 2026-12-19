@@ -393,13 +393,63 @@ answer becomes a value of the installed app's environment, read as `env.NAME`.
 }
 ```
 
-- Types: `text`, `textarea`, `number`, `toggle`, `select`, `color`, `url` and
-  `secret`. Every value reaches the app as a string: `"true"` or `"false"` for a
-  toggle, a number such as `"12"` or `"1.5"`, a color such as `"#1a2b3c"`.
+- Types: `text`, `textarea`, `number`, `toggle`, `select`, `color`, `url`,
+  `secret`, and the custom code input types `dropdown` (same as `select`),
+  `radio`, `checkbox`, `image`, `datetime` and `icon`. Every value reaches the
+  app as a string: `"true"` or `"false"` for a toggle or a checkbox without
+  options, a number such as `"12"` or `"1.5"`, a color such as `"#1a2b3c"`.
+  A checkbox with `options` gives the chosen values comma separated, in option
+  order (`"email,sms"`). An `image` is an `https://` address, a `datetime` an
+  ISO value whose shape `datetimeMode` picks (`date`: `2026-12-31`, `time`:
+  `14:30`, `datetime`, the default: `2026-12-31T14:30`), an `icon` an Iconify
+  name such as `lucide:calendar`.
 - `label` needs Turkish (`tr`); English (`en`) is optional. `help` takes the same
   shape.
-- A `select` lists its `options`. A `secret` has no `default` and is never shown
-  again after saving.
+- `select`, `dropdown` and `radio` list their `options`; a `checkbox` may. A
+  checkbox option value has no comma. A `secret` has no `default` and is never
+  shown again after saving.
+- A `default` is written once, at install. When the owner later clears an
+  optional setting (empties a text, unticks every checkbox option, removes an
+  image or icon), the value is removed and the app gets no variable. So treat
+  a missing variable as "not set or cleared", not as "use the default"; for a
+  checkbox list, a missing variable means nothing is ticked.
+
+#### Settings linked to the account
+
+A setting can be linked to a value the account already has with `source`. With
+nothing stored, the app reads the account's value itself at runtime
+(`business.get()` or `site.theme()`), so the setting only overrides it, and a
+later change to the business details or the theme reaches the app on its own.
+The dashboard shows the account's current value next to the setting.
+
+```json
+{ "name": "ACCENT_COLOR", "type": "color", "label": { "tr": "Vurgu rengi" }, "source": "theme.primary" }
+```
+
+| source | setting types | the app reads | scope |
+|---|---|---|---|
+| `business.name` | text | `business.get()` `name` | `business:read` |
+| `business.siteUrl` | url | `siteUrl`; with `sourceLocale`, that language's site root (see below) | `business:read` |
+| `business.logo` | url, image | `logoUrl` | `business:read` |
+| `business.summary` | text, textarea | `summary` in `sourceLocale` (default: the default language) | `business:read` |
+| `theme.primary` | color | `site.theme()` `light.primary` (`rgb(R G B)`) | `site:read` |
+| `theme.appearance` | select, dropdown, radio (options `light` and `dark`) | `defaultAppearance` | `site:read` |
+| `theme.headingFont` | text | `fonts.heading` | `site:read` |
+| `theme.bodyFont` | text | `fonts.body` | `site:read` |
+
+- A linked setting cannot be `required`, have a `default` or be a `secret`.
+- `sourceLocale` (such as `en`) only goes with `business.siteUrl` and
+  `business.summary`.
+- `business.get()` returns the same `siteUrl` for every language. For a
+  `sourceLocale` other than `defaultLocale`, build the language's root as
+  `${siteUrl}/${locale}` when `locales` lists it; the dashboard shows the same
+  address. The default language's root is `siteUrl` itself.
+- A stored `color` setting is `#rrggbb`, while the theme's colours arrive as
+  `rgb(R G B)`; both are valid CSS colours. The dashboard shows the theme
+  colour as `#rrggbb`.
+- Resolve the value in the app in this order: the setting, then the account
+  value, then your own default. Without the scope the account value reads as
+  nothing, so the app falls back to its default.
 - Names follow the rules above. Up to 30 settings.
 - On your own app, `settings` changes nothing: set values with
   `marcapony app env set` as usual.

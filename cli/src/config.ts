@@ -108,8 +108,10 @@ export interface MarcaponyConfig {
    * whose role the owner marked as a staff role). `staff` permissions go to
    * every staff role at once; `manager` ones are given one by one. Only staff
    * permissions may carry the staff grants `customers.staff.identify`,
-   * `records.shared.staff.read` and `records.shared.staff.write` (without a
-   * level these count as `manager`). Customers never get a staff permission.
+   * `customers.staff.search`, `records.customer.staff.read`,
+   * `records.customer.staff.write`, `records.shared.staff.read` and
+   * `records.shared.staff.write` (without a level these count as `manager`).
+   * Customers never get a staff permission.
    */
   permissions?: Array<{
     id: string
@@ -179,6 +181,13 @@ export interface MarcaponyConfig {
    * deploy gives the app's key. At most 20. Version 3.
    */
   libraryItems?: LibraryItemDeclaration[]
+  /**
+   * What an account fills in when it installs the app from the Hub; each
+   * becomes an environment value. A setting with a `source` is linked to an
+   * account value (business record or site theme) and only overrides it.
+   * Checked by `settingsProblems` (settings.ts). Version 2.
+   */
+  settings?: Array<Record<string, unknown>>
 }
 
 export const CONFIG_FILE = 'marcapony.json'
