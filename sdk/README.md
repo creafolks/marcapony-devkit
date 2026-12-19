@@ -308,14 +308,25 @@ await auth.signOut()
   `email` and `name` are absent then: the platform does not tell an app who a
   visitor is unless the business gave them the app. Say so instead of showing
   the signed-in state, and offer `auth.signOut()`.
+- `auth.signOut()` resolves to `{ portalSignedOut }`. Under a site's
+  `/_apps/<slug>` address, a visitor whose identity came from the site's
+  customer account (they signed in there, not in the app) is signed out of
+  that account too, and `portalSignedOut` is true: say "you are signed out of
+  your account on this site". On the app's own hostname it is always false.
 
 These routes are served by the platform under `/_marcapony/` on the app's
 address, for an app that uses portal accounts on runtime `2026-12` or newer. From that runtime on
-the app itself never receives a path under `/_marcapony/`. The e-mail code and
-the sign-in link need the app's own hostname. On a site's `/_apps/<slug>`
-address only the full sign-in page is available:
-`createBrowserAuth({ base: '/_apps/<slug>' }).signInUrl()`. With a `base`,
-`returnTo` is a path inside the app, without the base.
+the app itself never receives a path under `/_marcapony/`.
+
+The app is served on its own hostname and also under a site's `/_apps/<slug>`
+address. The ready-made `auth` reads the page's address on each call and uses
+`/_apps/<slug>` as its base there, so the same code works in both places;
+`detectAppBase()` returns that base (`''` on the app's own hostname and on a
+server). To pin it, pass `createBrowserAuth({ base: '/_apps/<slug>' })`, or
+`base: ''` for the root; an explicit base always wins. `returnTo` is a path
+inside the app, without the base. The e-mail code and sign-out under a site's
+address need a platform release that serves them there; until then only the
+full sign-in page works on that address.
 
 Locally (`bun run dev`) there are no such routes and nobody is signed in; try
 sign-in on the deployed app.

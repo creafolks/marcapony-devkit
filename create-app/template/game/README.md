@@ -51,6 +51,10 @@ The server never sees a password, a code or the session. It asks
 
 ## Running under the site mount
 
+With `marcapony-sdk` 0.28 or newer the ready-made `auth` from
+`marcapony-sdk/browser` finds the `/_apps/<slug>/` base by itself, so the same
+sign-in code works on the app's own address and under the site mount.
+
 The app is also served under the business's site at `/_apps/<slug>/`. There
 only the hosted sign-in page exists: the e-mail code routes and sign-out are
 not served, so the game offers the "Sign in" link, which comes back to the page
