@@ -7,9 +7,9 @@
  *
  * The routes exist for an app that uses portal accounts (`"accounts":
  * "portal"` on a public app, or a portal app) on runtime `2026-12` or newer.
- * The e-mail code routes need the app's own hostname; on a site's
- * `/_apps/<slug>` address only `signInUrl` works (pass that address as
- * `base`).
+ * The app is served on its own hostname and also under a site's
+ * `/_apps/<slug>` address; without a `base`, the helpers find out which one
+ * the page is on when they are called (`detectAppBase`).
  */
 
 /** What the account offers to a visitor who is not signed in. */
@@ -60,7 +60,8 @@ export interface SignInUrlOptions {
 export interface BrowserAuthOptions {
   /**
    * The address the app is served under, when that is not the root of its
-   * host: `/_apps/<slug>` on a site. Defaults to the root.
+   * host: `/_apps/<slug>` on a site. Defaults to `detectAppBase()`, read on
+   * each call. Pass `''` to always use the root.
    */
   base?: string
   /** A replacement for the global `fetch`, for tests. */
@@ -95,8 +96,13 @@ export interface BrowserAuth {
   verifyCode: (email: string, code: string) => Promise<{ signedIn: boolean }>
   /** Who is signed in. For display only: the server decides with `identity()`. */
   me: () => Promise<SignedInState>
-  /** Signs the visitor out of this app. */
-  signOut: () => Promise<void>
+  /**
+   * Signs the visitor out of this app. Under a site's `/_apps/<slug>` address
+   * a visitor known to the app only through the site's customer account is
+   * signed out of that account too; `portalSignedOut` is true then. Platforms
+   * that do not do this answer false.
+   */
+  signOut: () => Promise<{ portalSignedOut: boolean }>
   /**
    * The address of the full sign-in page (password, Google, registration).
    * Navigate to it; the visitor comes back to `returnTo` signed in.
@@ -106,6 +112,17 @@ export interface BrowserAuth {
 
 const PREFIX = '/_marcapony'
 const CODE = /^\d{6}$/
+const MOUNT = /^\/_apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?=\/|$)/
+
+/**
+ * The site address the page is served under: `/_apps/<slug>` when the page is
+ * on a site's app mount, `''` on the app's own hostname and where there is no
+ * `location` (on a server).
+ */
+export function detectAppBase(): string {
+  if (typeof location === 'undefined') return ''
+  return MOUNT.exec(location.pathname)?.[0] ?? ''
+}
 
 function isReturnPath(value: string): boolean {
   return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
@@ -124,11 +141,14 @@ function currentPath(base: string): string {
 
 /** The helpers for an app served under `base`. Most apps use the ready-made `auth`. */
 export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth {
-  const base = (config.base ?? '').replace(/\/+$/, '')
+  const fixed = config.base === undefined ? undefined : config.base.replace(/\/+$/, '')
+  // Without an explicit base the page's address decides, at call time, so the
+  // module can be imported where there is no `location`.
+  const resolveBase = (): string => fixed ?? detectAppBase()
 
   async function call(method: 'GET' | 'POST', route: string, body?: unknown): Promise<Response> {
     const fetchImpl = config.fetch ?? globalThis.fetch
-    return fetchImpl(`${base}${PREFIX}/auth/${route}`, {
+    return fetchImpl(`${resolveBase()}${PREFIX}/auth/${route}`, {
       method,
       credentials: 'same-origin',
       cache: 'no-store',
@@ -206,9 +226,13 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     signOut: async () => {
       const response = await call('POST', 'sign-out')
       if (!response.ok) refuse(response, 'sign-out')
+      if (response.status !== 200) return { portalSignedOut: false }
+      const body = (await response.json().catch(() => ({}))) as { portalSignedOut?: unknown }
+      return { portalSignedOut: body.portalSignedOut === true }
     },
 
     signInUrl: (options) => {
+      const base = resolveBase()
       const returnTo = options?.returnTo ?? currentPath(base)
       if (!isReturnPath(returnTo)) {
         throw new TypeError('returnTo must be a path on this app that starts with one "/"')
@@ -220,5 +244,8 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
   }
 }
 
-/** The helpers for an app on its own hostname. */
+/**
+ * The ready-made helpers. They work on the app's own hostname and under a
+ * site's `/_apps/<slug>` address alike: the address is read on each call.
+ */
 export const auth: BrowserAuth = createBrowserAuth()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { auth, BrowserAuthError, createBrowserAuth } from '../browser'
+import { auth, BrowserAuthError, createBrowserAuth, detectAppBase } from '../browser'
 
 interface Call {
   url: string
@@ -114,10 +114,17 @@ describe('browser auth', () => {
 
   it('signs out with a JSON post', async () => {
     const { calls, auth: a } = stub(() => new Response(null, { status: 204 }))
-    await a.signOut()
+    expect(await a.signOut()).toEqual({ portalSignedOut: false })
     expect(calls[0]!.url).toBe('/_marcapony/auth/sign-out')
     expect(calls[0]!.init.method).toBe('POST')
     expect(calls[0]!.init.body).toBe('{}')
+  })
+
+  it('says when signing out also ended the site account session', async () => {
+    const ended = stub(() => json({ portalSignedOut: true }))
+    expect(await ended.auth.signOut()).toEqual({ portalSignedOut: true })
+    const other = stub(() => json({ ok: true }))
+    expect(await other.auth.signOut()).toEqual({ portalSignedOut: false })
   })
 
   it('throws a typed error for an unexpected status', async () => {
@@ -175,7 +182,7 @@ describe('browser auth', () => {
     try {
       globals.location = { pathname: '/_apps/game/play', search: '?level=2' }
       expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2Fplay%3Flevel%3D2')
-      expect(auth.signInUrl()).toBe('/_marcapony/sign-in?return=%2F_apps%2Fgame%2Fplay%3Flevel%3D2')
+      expect(auth.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2Fplay%3Flevel%3D2')
       globals.location = { pathname: '/_apps/game', search: '' }
       expect(mounted.signInUrl()).toBe('/_apps/game/_marcapony/sign-in?return=%2F')
       globals.location = { pathname: '/_apps/gamers/play', search: '' }
@@ -185,5 +192,69 @@ describe('browser auth', () => {
     } finally {
       globals.location = before
     }
+  })
+})
+
+describe('detectAppBase', () => {
+  const globals = globalThis as { location?: unknown }
+
+  function at<T>(pathname: string | undefined, run: () => T): T {
+    const before = globals.location
+    try {
+      globals.location = pathname === undefined ? undefined : { pathname, search: '' }
+      return run()
+    } finally {
+      globals.location = before
+    }
+  }
+
+  it('finds the site mount of the page', () => {
+    expect(at('/_apps/x/', detectAppBase)).toBe('/_apps/x')
+    expect(at('/_apps/x', detectAppBase)).toBe('/_apps/x')
+    expect(at('/_apps/x-y/z', detectAppBase)).toBe('/_apps/x-y')
+  })
+
+  it('answers the root elsewhere', () => {
+    expect(at('/', detectAppBase)).toBe('')
+    expect(at('/_apps/', detectAppBase)).toBe('')
+    expect(at('/_apps', detectAppBase)).toBe('')
+    expect(at('/play/_apps/x', detectAppBase)).toBe('')
+    expect(at(undefined, detectAppBase)).toBe('')
+  })
+
+  it('refuses what is not a slug', () => {
+    expect(at('/_apps/X/', detectAppBase)).toBe('')
+    expect(at('/_apps/x-/', detectAppBase)).toBe('')
+    expect(at('/_apps/-x/', detectAppBase)).toBe('')
+    expect(at('/_apps/x--y/', detectAppBase)).toBe('')
+    expect(at('/_apps/x_y/', detectAppBase)).toBe('')
+  })
+
+  it('makes the default helpers call the mount', async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url))
+      return json({ signedIn: false })
+    }) as typeof globalThis.fetch
+    const detected = createBrowserAuth({ fetch: fetchImpl })
+    await at('/_apps/the-game/level/2', () => detected.me())
+    await at('/', () => detected.me())
+    expect(calls).toEqual(['/_apps/the-game/_marcapony/auth/me', '/_marcapony/auth/me'])
+    expect(at('/_apps/the-game/', () => auth.signInUrl({ returnTo: '/' }))).toBe(
+      '/_apps/the-game/_marcapony/sign-in?return=%2F',
+    )
+  })
+
+  it('lets an explicit base win', async () => {
+    const calls: string[] = []
+    const fetchImpl = (async (url: string | URL | Request) => {
+      calls.push(String(url))
+      return json({ signedIn: false })
+    }) as typeof globalThis.fetch
+    const root = createBrowserAuth({ base: '', fetch: fetchImpl })
+    const other = createBrowserAuth({ base: '/_apps/other/', fetch: fetchImpl })
+    await at('/_apps/the-game/', () => root.me())
+    await at('/_apps/the-game/', () => other.me())
+    expect(calls).toEqual(['/_marcapony/auth/me', '/_apps/other/_marcapony/auth/me'])
   })
 })
