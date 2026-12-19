@@ -140,7 +140,10 @@ describe('browser auth', () => {
 
   it('throws when the site account could not be reached on sign-out', async () => {
     const down = stub(() => json({ error: 'unavailable' }, 503))
-    const failure = await down.auth.signOut().then(() => null).catch((err: unknown) => err)
+    const failure = await down.auth
+      .signOut()
+      .then(() => null)
+      .catch((err: unknown) => err)
     expect(failure).toBeInstanceOf(BrowserAuthError)
     expect((failure as BrowserAuthError).status).toBe(503)
   })

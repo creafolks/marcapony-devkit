@@ -318,8 +318,7 @@ await auth.signOut()
   your account on this site". On the app's own hostname it is always false.
   When the platform cannot end that session from the app, the answer is
   `{ portalSignedOut: false, signedOut: false, reason: 'portal_session' }`:
-  the visitor is still signed in, so send them to their account page to sign
-  out. If the site's customer account cannot be reached, `signOut()` throws
+  tell the visitor they are still signed in to their account on this site. If the site's customer account cannot be reached, `signOut()` throws
   `BrowserAuthError` with status 503; the app's own session is ended anyway,
   so offer to try again.
 

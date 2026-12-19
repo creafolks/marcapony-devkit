@@ -38,7 +38,7 @@ export interface SignInOptions {
  * also signed out of the site's customer account. `signedOut: false` with
  * `reason: 'portal_session'` means the visitor is still signed in through the
  * site's customer account and the platform could not end it from the app:
- * send them to that account's page to sign out.
+ * tell them they are still signed in to their account on this site.
  */
 export interface SignOutResult {
   portalSignedOut: boolean
