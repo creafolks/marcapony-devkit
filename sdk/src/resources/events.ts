@@ -1,6 +1,12 @@
 import { path } from '../path.js'
-import { create, type Transport } from '../transport.js'
-import type { EmittedEvent, EventData, RequestOptions } from '../types/index.js'
+import { create, get, type Transport } from '../transport.js'
+import type {
+  EmittedEvent,
+  EventData,
+  EventSummary,
+  EventSummaryParams,
+  RequestOptions,
+} from '../types/index.js'
 
 export function eventsResource(t: Transport) {
   return {
@@ -21,6 +27,19 @@ export function eventsResource(t: Transport) {
      */
     emit: (name: string, data: EventData = {}, options?: RequestOptions): Promise<EmittedEvent> =>
       create(t, path`/events`, { event: name, data }, options),
+    /**
+     * How often the app's own customer events (those that declare `customer`
+     * in marcapony.json) were recorded, per week, and by how many customers:
+     * the numbers behind an owner report. Counts only, never a customer's
+     * rows, and never another app's events. Test rows are not counted.
+     * Server only, like `emit`.
+     */
+    summary: (params: EventSummaryParams): Promise<EventSummary> =>
+      get(t, path`/events/summary`, {
+        events: params.events.join(','),
+        from: params.from,
+        to: params.to,
+      }),
   }
 }
 

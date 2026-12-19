@@ -173,6 +173,8 @@ const ERROR_BY_CODE: Record<
   permission_denied: PermissionDeniedError,
   not_found: NotFoundError,
   collection_not_found: NotFoundError,
+  // Staff keeping a customer's records: the customer is not the business's.
+  customer_not_found: NotFoundError,
   index_not_declared: ValidationError,
   index_building: ConflictError,
   collection_full: CollectionFullError,

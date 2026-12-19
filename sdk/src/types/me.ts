@@ -86,3 +86,16 @@ export interface CreateOwnReservationInput {
   notes?: string
   customFields?: { key: string; label: string; value: string }[]
 }
+
+/**
+ * A customer a staff search found: enough to pick the right person, never
+ * their whole phone number or e-mail address.
+ */
+export interface StaffCustomerMatch {
+  id: string
+  name: string | null
+  /** The last four digits of the phone number, or null. */
+  phoneHint: string | null
+  /** The first letter and the domain of the e-mail address (`a***@example.com`), or null. */
+  emailHint: string | null
+}

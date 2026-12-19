@@ -4,6 +4,21 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.26.0] - 2026-12-19
+
+### Added
+
+- `forRequest(request).staff.customerRecords(customerId)(collection)` with
+  `get`, `list` and `put`: a staff member keeps a customer's own records for
+  them (a loyalty card at the till). `put` takes `createOnly` (write only when
+  the key is free) or `ifVersion`. Type `StaffRecordCollectionClient`,
+  `StaffPutRecordOptions`.
+- `forRequest(request).staff.customers.search(q)`: a manager finds a customer
+  who has no QR with them; hints only. Type `StaffCustomerMatch`.
+- `events.summary({ events, from, to })`: weekly counts of the app's own
+  customer events. Types `EventSummary`, `EventSummaryWeek`,
+  `EventSummaryParams`.
+
 ## [0.25.0] - 2026-12-17
 
 ### Added
