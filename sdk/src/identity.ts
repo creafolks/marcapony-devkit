@@ -1,6 +1,8 @@
 /**
  * Verification of the `x-marcapony-identity` token the platform attaches to a
- * request that comes from a signed-in portal visitor. For display and for
+ * request that comes from a signed-in visitor of an app that uses portal
+ * accounts (`"accounts": "portal"` on a public app, or a portal app), or from a
+ * team member in the dashboard. For display and for
  * hiding buttons: the platform enforces access itself on every `/me` call, so
  * a wrong answer here can never expose data, only show the wrong UI.
  */

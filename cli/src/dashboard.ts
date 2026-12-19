@@ -2,8 +2,8 @@
  * The rules for `"placement": "dashboard"`: an app the account's team uses
  * inside the Marcapony dashboard. It has no public address and works with team
  * data, so the fields that belong to a visitor-facing app are refused here
- * before the build. `signIn` and `signInScreen` are checked with the sign-in
- * fields.
+ * before the build. `accounts`, `signIn` and `signInScreen` are checked with
+ * the sign-in fields.
  */
 
 export interface DashboardFields {

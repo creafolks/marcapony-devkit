@@ -30,12 +30,16 @@ function loadDevVars(): Record<string, string> {
   return out
 }
 
-function readPlacement(): string | undefined {
+/** Whether people sign in to the app: a portal app, or one that uses portal accounts. */
+function hasSignIn(): boolean {
   try {
-    const config = JSON.parse(readFileSync('marcapony.json', 'utf8')) as { placement?: string }
-    return config.placement
+    const config = JSON.parse(readFileSync('marcapony.json', 'utf8')) as {
+      placement?: string
+      accounts?: string
+    }
+    return config.placement === 'portal' || config.accounts === 'portal'
   } catch {
-    return undefined
+    return false
   }
 }
 
@@ -46,11 +50,11 @@ if (!env.MARCAPONY_API_KEY) {
   )
 }
 
-// A portal app only learns who is signed in from a header the platform adds,
-// using the app id it sets at deploy. Neither exists here.
-if (!env.MARCAPONY_APP_ID && readPlacement() === 'portal') {
+// An app with sign-in only learns who is signed in from a header the platform
+// adds, using the app id it sets at deploy. Neither exists here.
+if (!env.MARCAPONY_APP_ID && hasSignIn()) {
   console.info(
-    'Local dev has no app id and no signed-in visitor, so identity is null and signed-in routes answer 401.\nTry those flows on the deployed app (`bun run deploy`), opened from the portal or the dashboard.',
+    'Local dev has no app id and no signed-in visitor, so identity is null and signed-in routes answer 401.\nTry those flows on the deployed app (`bun run deploy`).',
   )
 }
 

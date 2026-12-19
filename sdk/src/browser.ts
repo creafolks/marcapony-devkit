@@ -5,9 +5,10 @@
  * sees. Import from `marcapony-sdk/browser`; the server client stays in
  * `marcapony-sdk`.
  *
- * The routes exist for an app with `"placement": "portal"` on runtime
- * `2026-12` or newer. The e-mail code routes need the app's own hostname; on a
- * site's `/_apps/<slug>` address only `signInUrl` works (pass that address as
+ * The routes exist for an app that uses portal accounts (`"accounts":
+ * "portal"` on a public app, or a portal app) on runtime `2026-12` or newer.
+ * The e-mail code routes need the app's own hostname; on a site's
+ * `/_apps/<slug>` address only `signInUrl` works (pass that address as
  * `base`).
  */
 
@@ -31,11 +32,14 @@ export interface SignInOptions {
  * `access` is false for a signed-in visitor the business has not given this
  * app to (no access rule admits them, or their e-mail is not verified). The
  * app is still served to them, but its server sees no identity, so treat them
- * as a visitor who cannot use the signed-in features.
+ * as a visitor who cannot use the signed-in features. The platform does not
+ * tell such an app who they are: `email` and `name` are absent then (older
+ * platforms still sent them).
  */
 export type SignedInState =
   | { signedIn: false }
-  | { signedIn: true; email: string; name: string | null; access: boolean }
+  | { signedIn: true; access: true; email: string; name: string | null }
+  | { signedIn: true; access: false; email?: string; name?: string | null }
 
 export interface SendCodeOptions {
   /** The language of the e-mail, such as `tr` or `en`. Defaults to the account's. */
@@ -182,15 +186,21 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         name?: unknown
         access?: unknown
       }
-      if (body.signedIn !== true || typeof body.email !== 'string') return { signedIn: false }
-      return {
-        signedIn: true,
-        email: body.email,
-        name: typeof body.name === 'string' ? body.name : null,
-        // Only an explicit refusal is false, so an answer without the field
-        // reads as before.
-        access: body.access !== false,
+      if (body.signedIn !== true) return { signedIn: false }
+      const name = typeof body.name === 'string' ? body.name : null
+      // A visitor without access is still signed in (the app offers sign-out),
+      // but the platform leaves out who they are.
+      if (body.access === false) {
+        return {
+          signedIn: true,
+          access: false,
+          ...(typeof body.email === 'string' ? { email: body.email, name } : {}),
+        }
       }
+      // Only an explicit refusal is false, so an answer without the field
+      // reads as before.
+      if (typeof body.email !== 'string') return { signedIn: false }
+      return { signedIn: true, access: true, email: body.email, name }
     },
 
     signOut: async () => {

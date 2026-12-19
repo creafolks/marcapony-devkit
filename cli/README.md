@@ -513,14 +513,15 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `runtime`            | no       | The Marcapony runtime version, such as `2026-12` (default: the oldest)          |
 | `ignore`             | no       | Files never saved with the source, in `.gitignore` syntax; `!` re-includes      |
 | `env`                | no       | Settings and secrets the app needs: `{ "NAME": { "secret", "required", "description" } }` |
-| `placement`          | no       | `portal` (behind the customer portal login), `dashboard` (used by your team inside the Marcapony dashboard) or `public` |
+| `placement`          | no       | Where the app lives: `portal` (only inside the customer portal, behind its login), `dashboard` (used by your team inside the Marcapony dashboard) or `public` (its own address, open to anyone) |
+| `accounts`           | no       | Who can sign in: `portal` (the account's portal customers) or `none`; see "Sign-in" |
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
 | `apiScopes`          | no       | The API scopes the server key needs, as names or `{ "scope", "reason" }` (at most 50); see "API scopes and the owner's approval" |
 | `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
 | `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
-| `signIn`             | no       | Portal apps: `required` (default) or `optional`; see below                      |
-| `signInScreen`       | no       | Portal apps: how the sign-in pages look for this app's visitors; see below      |
+| `signIn`             | no       | Replaced by `accounts`; still accepted for a while, with a warning              |
+| `signInScreen`       | no       | Apps that use portal accounts: how the sign-in pages look for this app's visitors; see below |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
 | `settings`           | no       | What an account fills in when it installs the app from the Hub; see "Settings for installed apps" |
 | `events`             | no       | What the app can say happened, for the owner's automations; see "Events and actions" |
@@ -682,15 +683,25 @@ before it reaches an account.
 
 ### Sign-in
 
-A portal app is normally opened only by someone who has signed in to the
-customer portal. Two fields change how sign-in looks and when it happens. Both
-are for apps with `"placement": "portal"`.
+`placement` says where an app lives and `accounts` says who can sign in to it.
+With `"accounts": "portal"` the account's portal customers can sign in.
+
+| `placement` | `accounts`             | What it means |
+| ----------- | ---------------------- | ------------- |
+| `public`    | `none` or left out     | Open to anyone on its own address; nobody signs in |
+| `public`    | `portal`               | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
+| `portal`    | `portal` or left out   | Only inside the customer portal; sign-in is always required |
+| `dashboard` | not allowed            | The team signs in to the dashboard |
+
+A game that anyone can play and that keeps a signed-in player's progress is a
+public app with portal accounts:
 
 ```json
 {
   "runtime": "2026-12",
-  "placement": "portal",
-  "signIn": "optional",
+  "placement": "public",
+  "accounts": "portal",
+  "dataAccess": "customer",
   "signInScreen": {
     "title": { "en": "Welcome back", "tr": "Tekrar hoş geldin" },
     "text": "Sign in to keep your score.",
@@ -701,10 +712,11 @@ are for apps with `"placement": "portal"`.
 }
 ```
 
-- `signIn: "optional"` opens the app on its own address to everyone. A visitor
+- On a public app with portal accounts, sign-in is always optional. A visitor
   who is not signed in gets no identity; after they sign in, the same requests
   carry one. Sign them in from the app with `marcapony-sdk/browser` (see the
-  SDK's README), or send them to the portal's sign-in page.
+  SDK's README), or send them to the portal's sign-in page. The owner decides on
+  the app's page in the dashboard which customers the app may identify.
 - From runtime `2026-12` on, paths under `/_marcapony/` on the app's address
   belong to the platform (the sign-in routes live there) and never reach the
   app. Older runtimes keep every path and have no such routes.
@@ -717,7 +729,17 @@ are for apps with `"placement": "portal"`.
   and `image` plus `overlay`, 0 to 100, for a picture). `logo` and
   `background.image` are paths in the app's public files. The portal's colours, fonts and form fields
   stay as the business set them, and the owner can switch the app's screen off
-  on the app's page in the dashboard.
+  on the app's page in the dashboard. It needs an app that uses portal accounts.
+- `signIn` is replaced by `accounts`. The platform still accepts it for a while
+  and `marcapony app deploy` prints a warning: a portal app always requires
+  sign-in, and a public app with portal accounts always makes it optional.
+  `"signIn": "required"` on a public app is refused. An app that had
+  `"placement": "portal"` with `"signIn": "optional"` to be open to everyone is
+  now `"placement": "public"` with `"accounts": "portal"`. The platform moves
+  existing apps like this one there; change `marcapony.json` to match once the
+  app's page in the dashboard shows it. A deploy does not move an app out of
+  the portal (that is a request the owner approves on the app's page), so keep
+  `signIn` in the file until then.
 
 A mistake in these fields stops `marcapony app deploy` before the build.
 
@@ -726,8 +748,8 @@ A mistake in these fields stops `marcapony app deploy` before the build.
 `"placement": "dashboard"` makes the app a tool for your account's team. It is
 opened inside the Marcapony dashboard, has no public address, and works with
 team data, so `dataAccess` is `team` and its permissions are the ones the owner
-gives to team members. The team signs in to the dashboard, so `signIn`,
-`signInScreen` and `portal` are refused for it, and so is
+gives to team members. The team signs in to the dashboard, so `accounts`,
+`signIn`, `signInScreen` and `portal` are refused for it, and so is
 `reservationInvites`. A deploy can move an app from `portal` with team data to
 `dashboard`; an app that is public cannot move to the dashboard, and a
 dashboard app cannot move out of it.
@@ -881,7 +903,8 @@ A mistake in these fields stops `marcapony app deploy` before the build.
 
 ### Collections
 
-A customer app in the portal can keep its own JSON records for each signed-in
+An app with `"dataAccess": "customer"` (a portal app, or a public app with
+`"accounts": "portal"`) can keep its own JSON records for each signed-in
 customer. Declare the collections, deploy, and use them through
 `mp.forRequest(request).me.records(name)` in the SDK:
 

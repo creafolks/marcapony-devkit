@@ -1,9 +1,17 @@
 /**
- * Local checks for `signIn` and `signInScreen` in `marcapony.json`, so a
- * mistake is reported before the build. The platform checks the same rules
- * again at deploy and is the one that decides.
+ * Local checks for `accounts`, `signIn` and `signInScreen` in
+ * `marcapony.json`, so a mistake is reported before the build. The platform
+ * checks the same rules again at deploy and is the one that decides.
+ *
+ * `placement` says where the app lives and `accounts` says who can sign in to
+ * it. `"accounts": "portal"` lets the account's portal customers sign in: on a
+ * public app sign-in is always optional and the app works with
+ * `"dataAccess": "customer"`; a portal app always uses the portal's accounts
+ * and always requires sign-in. A dashboard app takes no `accounts`: the team
+ * signs in to the dashboard.
  */
 
+export const ACCOUNTS_VALUES = ['none', 'portal'] as const
 export const SIGN_IN_MODES = ['required', 'optional'] as const
 export const SIGN_IN_LAYOUTS = ['centered', 'split-left', 'split-right'] as const
 export const SIGN_IN_BACKGROUND_TYPES = ['none', 'solid', 'gradient', 'image'] as const
@@ -92,44 +100,89 @@ function textProblems(field: string, value: unknown, max: number): string[] {
   return problems
 }
 
-function placementProblem(field: string, placement: unknown): string {
-  return placement === 'dashboard'
-    ? `${field} does not apply to "placement": "dashboard": the team signs in to the dashboard`
-    : `${field} needs "placement": "portal"`
+const DASHBOARD_SIGN_IN = 'the team signs in to the dashboard'
+
+function accountsProblems(placement: unknown, accounts: unknown, dataAccess: unknown): string[] {
+  if (accounts === undefined) return []
+  if (!(ACCOUNTS_VALUES as readonly unknown[]).includes(accounts)) {
+    return ['accounts is "portal" or "none"']
+  }
+  if (placement === 'dashboard') {
+    return [`accounts does not apply to "placement": "dashboard": ${DASHBOARD_SIGN_IN}`]
+  }
+  if (placement === 'portal' && accounts === 'none') {
+    return [
+      'a portal app always uses the portal\'s accounts: "accounts" is "portal" or left out. For an app without sign-in use "placement": "public"',
+    ]
+  }
+  if (accounts !== 'portal' || dataAccess === undefined) return []
+  if (placement === 'public' && dataAccess !== 'customer') {
+    return [
+      `a public app with "accounts": "portal" works with the signed-in customer's data: "dataAccess" is "customer" (it is "${String(dataAccess)}")`,
+    ]
+  }
+  if (placement === undefined && dataAccess !== 'customer' && dataAccess !== 'team') {
+    return [
+      `an app with "accounts": "portal" has "dataAccess": "customer" (or "team" in the portal), not "${String(dataAccess)}"`,
+    ]
+  }
+  return []
+}
+
+/**
+ * Why the file's `signIn` or `signInScreen` cannot apply; null when it can or
+ * when that depends on stored values, which the platform checks. A public app
+ * has to say `"accounts": "portal"` in the file for them.
+ */
+function needsAccountsProblem(field: string, placement: unknown, accounts: unknown): string | null {
+  if (placement === 'dashboard') {
+    return `${field} does not apply to "placement": "dashboard": ${DASHBOARD_SIGN_IN}`
+  }
+  if (placement === 'portal' || accounts === 'portal') return null
+  if (placement === undefined && accounts === undefined) return null
+  return `${field} needs "accounts": "portal", so visitors can sign in with the portal's accounts`
 }
 
 /** Every problem with the sign-in fields the file states; empty when there is none. */
 export function signInProblems(config: {
   manifest?: unknown
   placement?: unknown
+  accounts?: unknown
+  dataAccess?: unknown
   signIn?: unknown
   signInScreen?: unknown
 }): string[] {
   const problems: string[] = []
-  const { placement, signIn, signInScreen } = config
+  const { placement, accounts, dataAccess, signIn, signInScreen } = config
 
   // The first format has no place for these fields: a deploy would leave them out.
   if (config.manifest !== 2 && config.manifest !== 3) {
+    if (accounts !== undefined) problems.push('accounts needs "manifest": 2')
     if (signIn !== undefined) problems.push('signIn needs "manifest": 2')
     if (signInScreen !== undefined) problems.push('signInScreen needs "manifest": 2')
     if (problems.length > 0) return problems
   }
 
+  problems.push(...accountsProblems(placement, accounts, dataAccess))
+
   if (signIn !== undefined) {
     if (!(SIGN_IN_MODES as readonly unknown[]).includes(signIn)) {
       problems.push('signIn is "required" or "optional"')
-    }
-    // Only a placement the file states can be checked here; an omitted one is
-    // the stored value, which the platform checks.
-    if (placement !== undefined && placement !== 'portal') {
-      problems.push(placementProblem('signIn', placement))
+    } else if (placement === 'public' && signIn === 'required') {
+      // Only a placement the file states can be checked here; an omitted one
+      // is the stored value, which the platform checks.
+      problems.push(
+        'signIn "required" does not apply to a public app: anyone can open it. For an app only signed-in customers reach, use "placement": "portal"',
+      )
+    } else {
+      const problem = needsAccountsProblem('signIn', placement, accounts)
+      if (problem) problems.push(problem)
     }
   }
 
   if (signInScreen === undefined) return problems
-  if (placement !== undefined && placement !== 'portal') {
-    problems.push(placementProblem('signInScreen', placement))
-  }
+  const screenProblem = needsAccountsProblem('signInScreen', placement, accounts)
+  if (screenProblem) problems.push(screenProblem)
   if (!isObject(signInScreen)) {
     problems.push('signInScreen is an object')
     return problems
@@ -185,4 +238,33 @@ export function signInProblems(config: {
     problems.push('signInScreen.background.angle is a whole number from 0 to 360')
   }
   return problems
+}
+
+/**
+ * What the deploy says about `signIn` while the platform still accepts it:
+ * `accounts` and `placement` say the same thing now. Empty without `signIn`
+ * or when the field is wrong (that is a problem, not a warning).
+ */
+export function signInWarnings(config: {
+  manifest?: unknown
+  placement?: unknown
+  signIn?: unknown
+}): string[] {
+  const { placement, signIn } = config
+  if (config.manifest !== 2 && config.manifest !== 3) return []
+  if (signIn !== 'required' && signIn !== 'optional') return []
+  if (placement === 'dashboard' || (placement === 'public' && signIn === 'required')) return []
+  if (signIn === 'required') {
+    return [
+      'signIn is replaced by "accounts" and will be removed: a portal app always requires sign-in, so remove "signIn"',
+    ]
+  }
+  if (placement === 'portal') {
+    return [
+      'signIn is replaced by "accounts" and will be removed: an app anyone can open that lets customers sign in is "placement": "public" with "accounts": "portal", and a portal app lives only inside the customer portal. The platform moves existing apps like this one to public with portal accounts; change marcapony.json to match once the app\'s page shows it. A deploy does not move an app out of the portal (that is a request the owner approves on the app\'s page), so keep "signIn" until then',
+    ]
+  }
+  return [
+    'signIn is replaced by "accounts" and will be removed: with "accounts": "portal" a public app\'s sign-in is always optional, so remove "signIn"',
+  ]
 }

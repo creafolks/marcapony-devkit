@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CliError } from '../api'
 import { runDeployDetailed } from '../deploy'
-import { signInProblems } from '../sign-in'
+import { signInProblems, signInWarnings } from '../sign-in'
 
 describe('signInProblems', () => {
   it('accepts a file without the fields', () => {
@@ -12,12 +12,13 @@ describe('signInProblems', () => {
     expect(signInProblems({ manifest: 2, placement: 'public' })).toEqual([])
   })
 
-  it('accepts optional sign-in and a full screen on a portal app', () => {
+  it('accepts portal accounts and a full screen on a public app', () => {
     expect(
       signInProblems({
         manifest: 2,
-        placement: 'portal',
-        signIn: 'optional',
+        placement: 'public',
+        accounts: 'portal',
+        dataAccess: 'customer',
         signInScreen: {
           title: { en: 'Welcome back', tr: 'Tekrar hoş geldin' },
           text: 'Sign in to keep your score.',
@@ -33,17 +34,87 @@ describe('signInProblems', () => {
     expect(signInProblems({ manifest: 2, signIn: 'optional' })).toEqual([])
   })
 
-  it('refuses the fields on a public app', () => {
+  it('accepts a screen on a portal app, which always uses portal accounts', () => {
+    expect(signInProblems({ manifest: 2, placement: 'portal', signInScreen: {} })).toEqual([])
+    expect(
+      signInProblems({ manifest: 2, placement: 'portal', accounts: 'portal', dataAccess: 'team' }),
+    ).toEqual([])
+  })
+
+  it('refuses the fields on a public app without portal accounts', () => {
+    const needs = 'needs "accounts": "portal", so visitors can sign in with the portal\'s accounts'
     expect(signInProblems({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
-      'signIn needs "placement": "portal"',
+      `signIn ${needs}`,
     ])
     expect(signInProblems({ manifest: 2, placement: 'public', signInScreen: {} })).toEqual([
-      'signInScreen needs "placement": "portal"',
+      `signInScreen ${needs}`,
+    ])
+    expect(
+      signInProblems({ manifest: 2, placement: 'public', accounts: 'none', signInScreen: {} }),
+    ).toEqual([`signInScreen ${needs}`])
+    expect(signInProblems({ manifest: 2, accounts: 'none', signInScreen: {} })).toEqual([
+      `signInScreen ${needs}`,
+    ])
+  })
+
+  it('refuses required sign-in on a public app', () => {
+    expect(
+      signInProblems({ manifest: 2, placement: 'public', accounts: 'portal', signIn: 'required' }),
+    ).toEqual([
+      'signIn "required" does not apply to a public app: anyone can open it. For an app only signed-in customers reach, use "placement": "portal"',
+    ])
+  })
+
+  it('still accepts signIn during the compatibility window', () => {
+    expect(
+      signInProblems({ manifest: 2, placement: 'public', accounts: 'portal', signIn: 'optional' }),
+    ).toEqual([])
+    expect(signInProblems({ manifest: 2, placement: 'portal', signIn: 'optional' })).toEqual([])
+    expect(signInProblems({ manifest: 2, placement: 'portal', signIn: 'required' })).toEqual([])
+  })
+
+  it('refuses a public app with portal accounts and another data access', () => {
+    expect(
+      signInProblems({
+        manifest: 2,
+        placement: 'public',
+        accounts: 'portal',
+        dataAccess: 'visitor',
+      }),
+    ).toEqual([
+      'a public app with "accounts": "portal" works with the signed-in customer\'s data: "dataAccess" is "customer" (it is "visitor")',
+    ])
+    expect(signInProblems({ manifest: 2, accounts: 'portal', dataAccess: 'account' })).toEqual([
+      'an app with "accounts": "portal" has "dataAccess": "customer" (or "team" in the portal), not "account"',
+    ])
+    expect(signInProblems({ manifest: 2, accounts: 'portal', dataAccess: 'team' })).toEqual([])
+  })
+
+  it('refuses a portal app without portal accounts', () => {
+    expect(signInProblems({ manifest: 2, placement: 'portal', accounts: 'none' })).toEqual([
+      'a portal app always uses the portal\'s accounts: "accounts" is "portal" or left out. For an app without sign-in use "placement": "public"',
+    ])
+  })
+
+  it('refuses accounts on a dashboard app and an unknown value', () => {
+    expect(signInProblems({ manifest: 2, placement: 'dashboard', accounts: 'portal' })).toEqual([
+      'accounts does not apply to "placement": "dashboard": the team signs in to the dashboard',
+    ])
+    expect(signInProblems({ manifest: 2, placement: 'public', accounts: 'everyone' })).toEqual([
+      'accounts is "portal" or "none"',
     ])
   })
 
   it('refuses the fields in the first format, which cannot carry them', () => {
-    expect(signInProblems({ placement: 'portal', signIn: 'optional', signInScreen: {} })).toEqual([
+    expect(
+      signInProblems({
+        placement: 'portal',
+        accounts: 'portal',
+        signIn: 'optional',
+        signInScreen: {},
+      }),
+    ).toEqual([
+      'accounts needs "manifest": 2',
       'signIn needs "manifest": 2',
       'signInScreen needs "manifest": 2',
     ])
@@ -105,12 +176,44 @@ describe('signInProblems', () => {
   })
 })
 
+describe('signInWarnings', () => {
+  it('says nothing without signIn', () => {
+    expect(signInWarnings({ manifest: 2, placement: 'public' })).toEqual([])
+    expect(signInWarnings({ manifest: 2, placement: 'portal' })).toEqual([])
+  })
+
+  it('points a public app with optional sign-in to accounts', () => {
+    expect(signInWarnings({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
+      'signIn is replaced by "accounts" and will be removed: with "accounts": "portal" a public app\'s sign-in is always optional, so remove "signIn"',
+    ])
+  })
+
+  it('points a portal app with optional sign-in to a public app with portal accounts', () => {
+    const [warning] = signInWarnings({ manifest: 2, placement: 'portal', signIn: 'optional' })
+    expect(warning).toContain('"placement": "public" with "accounts": "portal"')
+  })
+
+  it('tells a portal app that required sign-in is the default', () => {
+    expect(signInWarnings({ manifest: 2, placement: 'portal', signIn: 'required' })).toEqual([
+      'signIn is replaced by "accounts" and will be removed: a portal app always requires sign-in, so remove "signIn"',
+    ])
+  })
+
+  it('leaves refused values to the problems', () => {
+    expect(signInWarnings({ manifest: 2, placement: 'public', signIn: 'required' })).toEqual([])
+    expect(signInWarnings({ manifest: 2, placement: 'dashboard', signIn: 'optional' })).toEqual([])
+    expect(signInWarnings({ manifest: 2, placement: 'portal', signIn: 'never' })).toEqual([])
+    expect(signInWarnings({ placement: 'portal', signIn: 'optional' })).toEqual([])
+  })
+})
+
 describe('the published schema', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../../manifest.schema.json', import.meta.url), 'utf8'),
   ) as { properties: Record<string, { enum?: string[]; properties?: Record<string, unknown> }> }
 
   it('describes the sign-in fields', () => {
+    expect(schema.properties.accounts?.enum).toEqual(['none', 'portal'])
     expect(schema.properties.signIn?.enum).toEqual(['required', 'optional'])
     expect(Object.keys(schema.properties.signInScreen?.properties ?? {}).sort()).toEqual([
       'background',
@@ -155,7 +258,43 @@ describe('deploy', () => {
       }) as typeof globalThis.fetch,
     }).catch((err: unknown) => err)
     expect(failure).toBeInstanceOf(CliError)
-    expect((failure as CliError).message).toContain('signIn needs "placement": "portal"')
+    expect((failure as CliError).message).toContain('signIn needs "accounts": "portal"')
     expect(calls).toEqual([])
+  })
+})
+
+describe('deploy warnings', () => {
+  let cwd: string
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'marcapony-sign-in-warn-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  it('warns about signIn before anything else runs', async () => {
+    writeFileSync(
+      join(cwd, 'marcapony.json'),
+      JSON.stringify({
+        manifest: 2,
+        app: 'game',
+        build: 'exit 1',
+        placement: 'public',
+        accounts: 'portal',
+        signIn: 'optional',
+      }),
+    )
+    const lines: string[] = []
+    await runDeployDetailed({
+      cwd,
+      env: { MARCAPONY_API_KEY: 'mpk_x' },
+      log: (line: string) => {
+        lines.push(line)
+      },
+      fetchImpl: (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch,
+    }).catch(() => {})
+    expect(lines[0]).toStartWith('Warning: signIn is replaced by "accounts"')
   })
 })

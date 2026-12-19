@@ -123,8 +123,9 @@ throws before any request is sent.
 
 ## Signed-in visitors and team members
 
-An app in the customer portal receives a signed identity on every request from
-a signed-in person. Read it with `identity()` and make calls on their behalf
+An app that uses portal accounts (`"accounts": "portal"` on a public app, or an
+app in the customer portal) receives a signed identity on every request from a
+signed-in person, and so does an app in the Marcapony dashboard. Read it with `identity()` and make calls on their behalf
 through `forRequest()`, created per request and never cached in module scope.
 
 ```ts
@@ -227,18 +228,23 @@ it is deployed and refuses fixed colours, gradients, glass and blur.
 
 ## Sign-in inside the app
 
-By default a portal app is only ever opened by someone who is already signed
-in. An app can ask for the opposite: open to everyone, with sign-in when the
-visitor wants it (a game anyone can play, where an account keeps the score).
-Declare it in `marcapony.json`:
+A portal app lives only inside the customer portal and is only ever opened by
+someone who is already signed in. An app that should be open to everyone, with
+sign-in when the visitor wants it (a game anyone can play, where an account
+keeps the score), is a public app that uses portal accounts. Declare it in
+`marcapony.json`:
 
 ```json
 {
   "runtime": "2026-12",
-  "placement": "portal",
-  "signIn": "optional"
+  "placement": "public",
+  "accounts": "portal",
+  "dataAccess": "customer"
 }
 ```
+
+It stays on its own address, is never listed in or opened inside the portal,
+and the account's portal customers can sign in to it.
 
 A visitor who is not signed in then reaches the app directly and
 `mp.identity(request)` answers null. Once they sign in, the same requests carry
@@ -252,7 +258,7 @@ configure:
 ```ts
 import { auth } from 'marcapony-sdk/browser'
 
-const state = await auth.me() // { signedIn: false } or { signedIn: true, email, name, access }
+const state = await auth.me() // { signedIn: false } or { signedIn: true, access, email, name }
 ```
 
 There are two ways to sign a visitor in.
@@ -299,10 +305,12 @@ await auth.signOut()
 - `access` is false when the visitor is signed in but the business has not
   given them this app (no access rule admits them, or their e-mail is not
   verified). The app still opens for them, and the server sees no identity.
-  Say so instead of showing the signed-in state, and offer `auth.signOut()`.
+  `email` and `name` are absent then: the platform does not tell an app who a
+  visitor is unless the business gave them the app. Say so instead of showing
+  the signed-in state, and offer `auth.signOut()`.
 
 These routes are served by the platform under `/_marcapony/` on the app's
-address, for a portal app on runtime `2026-12` or newer. From that runtime on
+address, for an app that uses portal accounts on runtime `2026-12` or newer. From that runtime on
 the app itself never receives a path under `/_marcapony/`. The e-mail code and
 the sign-in link need the app's own hostname. On a site's `/_apps/<slug>`
 address only the full sign-in page is available:
@@ -314,7 +322,8 @@ sign-in on the deployed app.
 
 ## Your app's own records
 
-A customer app in the portal can keep JSON records for the signed-in customer:
+An app with `"dataAccess": "customer"` (a portal app, or a public app with
+`"accounts": "portal"`) can keep JSON records for the signed-in customer:
 preferences, a log, a wish list. Declare a collection under `collections` in
 `marcapony.json` together with a permission that grants `records.own.read`
 and `records.own.write` (see the `marcapony` CLI's README), deploy, and have
@@ -536,7 +545,7 @@ set in the dashboard):
 | ------------ | --------- | --------------------------------------------------------------- |
 | `account`    | site      | every route its scopes allow (integrations, back-office tools)  |
 | `visitor`    | site      | catalog reads, bookings and form entries for anonymous visitors |
-| `customer`   | portal    | the same as `visitor`; `me.*` through `forRequest()`            |
+| `customer`   | portal, or site with `accounts: portal` | the same as `visitor`; `me.*` through `forRequest()` |
 | `team`       | portal    | the same as `visitor`; account groups through `forRequest()`    |
 
 A deploy can only narrow it; widening is done in the dashboard.

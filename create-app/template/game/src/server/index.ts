@@ -12,8 +12,9 @@ import {
  * `/api/*` reaches this worker; everything else is served from `dist/client`
  * (see `run_worker_first` in marcapony.json).
  *
- * `"signIn": "optional"` in marcapony.json means a visitor reaches the app
- * without signing in, so `identityOf` answers null for them. Signing in happens
+ * `"placement": "public"` with `"accounts": "portal"` in marcapony.json means
+ * a visitor reaches the app without signing in, so `identityOf` answers null
+ * for them. Signing in happens
  * in the browser (see `src/ui/App.tsx`); this server only ever asks who the
  * request is from, and never sees a password, a code or the session.
  */

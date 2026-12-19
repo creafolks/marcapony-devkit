@@ -50,9 +50,11 @@ export interface MarcaponyConfig {
   compatibilityDate?: string
   compatibilityFlags?: string[]
   /**
-   * Where the app lives: `portal` (behind the customer portal login, receives a
-   * signed identity), `dashboard` (used by the account's team inside the
-   * Marcapony dashboard: no public address, works with team data) or `public`.
+   * Where the app lives: `portal` (only inside the customer portal, behind its
+   * login, receives a signed identity), `dashboard` (used by the account's team
+   * inside the Marcapony dashboard: no public address, works with team data) or
+   * `public` (its own address, open to anyone; with `accounts: "portal"`
+   * visitors can also sign in with the portal's accounts).
    * Omitted leaves the stored placement alone; a deploy can move an app into the
    * portal, or a team app from the portal to the dashboard, but never back out.
    * Where the platform reports requests, a placement it does not apply at
@@ -60,10 +62,25 @@ export interface MarcaponyConfig {
    */
   placement?: 'portal' | 'public' | 'dashboard'
   /**
+   * Who can sign in to the app. `portal`: the account's portal customers. On a
+   * public app sign-in is then always optional: anyone opens the app, and a
+   * visitor who signs in (from the app with `marcapony-sdk/browser`, or through
+   * the portal's sign-in pages) is identified on requests, with
+   * `"dataAccess": "customer"`. The app is not listed in the portal or opened
+   * inside it. Sign-in from inside the app (the routes under `/_marcapony/`)
+   * needs runtime 2026-12 or newer. A portal app always uses the portal's
+   * accounts, so it may leave this out. `none` (or omitted on a public app):
+   * nobody signs in. Dashboard apps take no `accounts`. Omitted leaves the
+   * stored value alone; a change the platform does not apply at deploy becomes
+   * a request the owner approves on the app's page. Version 2.
+   */
+  accounts?: 'none' | 'portal'
+  /**
    * Whose data the app works with. On the site: `account` (every customer's
    * records, for integrations and back-office tools) or `visitor` (catalog,
-   * bookings and form entries only). In the portal: `customer` (signed-in
-   * customers, `me.*`) or `team` (team members). A deploy can only narrow it,
+   * bookings and form entries only). In the portal, or on a public app with
+   * `accounts: "portal"`: `customer` (signed-in customers, `me.*`); in the
+   * portal also `team` (team members). A deploy can only narrow it,
    * or pick `customer` / `team` when it moves the app into the portal; a wider
    * value becomes a request the owner approves on the app's page in the
    * dashboard. Omitted leaves the stored value alone.
@@ -126,11 +143,11 @@ export interface MarcaponyConfig {
    */
   portal?: { title?: string; icon?: string; sortOrder?: number }
   /**
-   * Whether a portal app is only for signed-in visitors. `required` (the
-   * default) sends everyone through the portal's sign-in first. `optional`
-   * opens the app on its own address to anyone and identifies the visitor once
-   * they sign in, from the app (`marcapony-sdk/browser`) or from the portal.
-   * Portal apps only. Version 2.
+   * Replaced by `accounts`; still accepted for a while, with a warning. A
+   * portal app always requires sign-in, and a public app with
+   * `accounts: "portal"` always makes it optional, so the field says nothing
+   * new. `required` on a public app is refused. Version 2.
+   * @deprecated Use `placement` and `accounts`.
    */
   signIn?: 'required' | 'optional'
   /**
@@ -138,12 +155,15 @@ export interface MarcaponyConfig {
    * sent there from this app: a title, a text, a logo, the layout and the
    * background. Values only, no code or styles; images are paths in the app's
    * public files. The owner can switch it off on the app's page in the
-   * dashboard. Portal apps only. Version 2.
+   * dashboard. Apps that use portal accounts only (`accounts: "portal"`, or a
+   * portal app). Version 2.
    */
   signInScreen?: SignInScreenDeclaration
   /**
-   * The records the app keeps for each signed-in customer (customer apps in
-   * the portal only), read and written through `me.records(name)` in the SDK.
+   * The records the app keeps for each signed-in customer (apps with
+   * `"dataAccess": "customer"`: in the portal, or public with
+   * `accounts: "portal"`), read and written through `me.records(name)` in the
+   * SDK.
    * Omitted leaves the stored collections alone; an empty list removes them
    * (their records are kept for 30 days).
    */
