@@ -107,6 +107,11 @@ describe('browser auth', () => {
     })
   })
 
+  it('keeps a visitor without access signed in, without their e-mail', async () => {
+    const refused = stub(() => json({ signedIn: true, access: false }))
+    expect(await refused.auth.me()).toEqual({ signedIn: true, access: false })
+  })
+
   it('signs out with a JSON post', async () => {
     const { calls, auth: a } = stub(() => new Response(null, { status: 204 }))
     await a.signOut()
