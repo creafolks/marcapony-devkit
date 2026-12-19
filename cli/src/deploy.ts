@@ -26,7 +26,7 @@ import {
   collectionProblems,
   inlineSharedProblem,
 } from './collections.js'
-import { signInProblems } from './sign-in.js'
+import { signInProblems, signInWarnings } from './sign-in.js'
 import { bundleProblems } from './bundle.js'
 import {
   LIBRARY_DIR,
@@ -167,6 +167,7 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
 
   refuseInvalidCollections(config)
   refuseInvalidSignIn(config)
+  for (const warning of signInWarnings(config)) log(`Warning: ${warning}`)
   refuseInvalidDashboard(config)
   refuseInvalidEventsAndActions(config)
   refuseInvalidBundle(config)
@@ -575,7 +576,7 @@ function refuseInvalidCollections(config: MarcaponyConfig): void {
   )
 }
 
-/** A mistake in `signIn` or `signInScreen` is reported before the build too. */
+/** A mistake in `accounts`, `signIn` or `signInScreen` is reported before the build too. */
 function refuseInvalidSignIn(config: MarcaponyConfig): void {
   const problems = signInProblems(config)
   if (problems.length === 0) return

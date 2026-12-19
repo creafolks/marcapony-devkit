@@ -76,9 +76,16 @@
     },
     "placement": {
       "enum": ["portal", "public", "dashboard"],
-      "description": "`portal`: behind the customer portal login. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `signIn`, `signInScreen` and `portal` do not apply. `public`: served on the site."
+      "description": "Where the app lives. `portal`: only inside the customer portal, behind its login; it always uses the portal's accounts and always requires sign-in. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `accounts`, `signIn`, `signInScreen` and `portal` do not apply. `public`: its own address, open to anyone; with `accounts` set to `portal` visitors can also sign in with the portal's accounts."
     },
-    "dataAccess": { "enum": ["account", "visitor", "customer", "team"] },
+    "accounts": {
+      "enum": ["none", "portal"],
+      "description": "Who can sign in to the app. `portal`: the account's portal customers. On a public app sign-in is always optional, the app works with `dataAccess` `customer`, and it is never listed in or opened inside the portal. A portal app always uses the portal's accounts and may leave this out. Sign-in from inside the app (the routes under /_marcapony/) needs runtime 2026-12 or newer. `none` (or left out on a public app): nobody signs in. Not for dashboard apps."
+    },
+    "dataAccess": {
+      "enum": ["account", "visitor", "customer", "team"],
+      "description": "Whose data the app works with. Public apps: `account` or `visitor`, or `customer` with `accounts` set to `portal`. Portal apps: `customer` or `team`. Dashboard apps: `team`."
+    },
     "apiScopes": {
       "type": "array",
       "maxItems": 50,
@@ -132,13 +139,13 @@
     },
     "signIn": {
       "enum": ["required", "optional"],
-      "default": "required",
-      "description": "Portal apps only. required: only signed-in visitors reach the app. optional: anyone opens the app on its own address and signs in when they want to; needs runtime 2026-12 or newer for the sign-in routes under /_marcapony/."
+      "deprecated": true,
+      "description": "Replaced by `accounts`; still accepted for a while, and the CLI warns about it. A portal app always requires sign-in, and a public app with `accounts` set to `portal` always makes it optional. `required` on a public app is refused."
     },
     "signInScreen": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Portal apps only. How the portal's sign-in and registration pages look for a visitor sent there from this app. The owner can switch it off in the dashboard.",
+      "description": "Apps that use portal accounts only (`accounts` set to `portal`, or a portal app). How the portal's sign-in and registration pages look for a visitor sent there from this app. The owner can switch it off in the dashboard.",
       "properties": {
         "title": {
           "description": "The heading above the form.",
