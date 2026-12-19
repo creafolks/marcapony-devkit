@@ -134,11 +134,7 @@ function accountsProblems(placement: unknown, accounts: unknown, dataAccess: unk
  * when that depends on stored values, which the platform checks. A public app
  * has to say `"accounts": "portal"` in the file for them.
  */
-function needsAccountsProblem(
-  field: string,
-  placement: unknown,
-  accounts: unknown,
-): string | null {
+function needsAccountsProblem(field: string, placement: unknown, accounts: unknown): string | null {
   if (placement === 'dashboard') {
     return `${field} does not apply to "placement": "dashboard": ${DASHBOARD_SIGN_IN}`
   }
