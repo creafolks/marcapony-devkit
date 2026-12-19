@@ -123,8 +123,45 @@ describe('browser auth', () => {
   it('says when signing out also ended the site account session', async () => {
     const ended = stub(() => json({ portalSignedOut: true }))
     expect(await ended.auth.signOut()).toEqual({ portalSignedOut: true })
+    const kept = stub(() => json({ portalSignedOut: false }))
+    expect(await kept.auth.signOut()).toEqual({ portalSignedOut: false })
     const other = stub(() => json({ ok: true }))
     expect(await other.auth.signOut()).toEqual({ portalSignedOut: false })
+  })
+
+  it('says when the site account session could not be ended from the app', async () => {
+    const still = stub(() => json({ signedOut: false, reason: 'portal_session' }))
+    expect(await still.auth.signOut()).toEqual({
+      portalSignedOut: false,
+      signedOut: false,
+      reason: 'portal_session',
+    })
+  })
+
+  it('throws when the site account could not be reached on sign-out', async () => {
+    const down = stub(() => json({ error: 'unavailable' }, 503))
+    const failure = await down.auth.signOut().then(() => null).catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(BrowserAuthError)
+    expect((failure as BrowserAuthError).status).toBe(503)
+  })
+
+  it('passes on where new visitors register when that is elsewhere', async () => {
+    const elsewhere = stub(() =>
+      json({
+        emailCode: true,
+        signUp: 'hosted',
+        google: false,
+        signUpUrl: 'https://accounts.example.com/register',
+      }),
+    )
+    expect(await elsewhere.auth.options()).toEqual({
+      emailCode: true,
+      signUp: 'hosted',
+      google: false,
+      signUpUrl: 'https://accounts.example.com/register',
+    })
+    const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
+    expect(await unsafe.auth.options()).toEqual({ emailCode: false, signUp: 'hosted', google: false })
   })
 
   it('throws a typed error for an unexpected status', async () => {

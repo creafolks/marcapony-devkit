@@ -24,6 +24,26 @@ export interface SignInOptions {
   signUp: 'app' | 'hosted' | 'closed'
   /** Whether the full sign-in page offers Google. */
   google: boolean
+  /**
+   * Where a new visitor registers when `signUp` is `hosted` and registration
+   * is not on this site (a site's `/_apps/<slug>` address whose customer
+   * accounts live on a domain of their own). Link new visitors there instead
+   * of `signInUrl()`. Absent otherwise.
+   */
+  signUpUrl?: string
+}
+
+/**
+ * The answer to `signOut()`. `portalSignedOut` is true when the visitor was
+ * also signed out of the site's customer account. `signedOut: false` with
+ * `reason: 'portal_session'` means the visitor is still signed in through the
+ * site's customer account and the platform could not end it from the app:
+ * send them to that account's page to sign out.
+ */
+export interface SignOutResult {
+  portalSignedOut: boolean
+  signedOut?: false
+  reason?: 'portal_session'
 }
 
 /**
@@ -100,9 +120,11 @@ export interface BrowserAuth {
    * Signs the visitor out of this app. Under a site's `/_apps/<slug>` address
    * a visitor known to the app only through the site's customer account is
    * signed out of that account too; `portalSignedOut` is true then. Platforms
-   * that do not do this answer false.
+   * that do not do this answer false. Throws `BrowserAuthError` (status 503)
+   * when the site's customer account could not be reached; the app's own
+   * session is ended anyway, so offer to try again.
    */
-  signOut: () => Promise<{ portalSignedOut: boolean }>
+  signOut: () => Promise<SignOutResult>
   /**
    * The address of the full sign-in page (password, Google, registration).
    * Navigate to it; the visitor comes back to `returnTo` signed in.
@@ -171,12 +193,16 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     options: async () => {
       const response = await call('GET', 'options')
       if (!response.ok) refuse(response, 'options')
-      const body = (await response.json()) as Partial<SignInOptions>
-      return {
+      const body = (await response.json()) as Partial<Record<keyof SignInOptions, unknown>>
+      const options: SignInOptions = {
         emailCode: body.emailCode === true,
         signUp: body.signUp === 'app' || body.signUp === 'hosted' ? body.signUp : 'closed',
         google: body.google === true,
       }
+      if (typeof body.signUpUrl === 'string' && /^https?:\/\//i.test(body.signUpUrl)) {
+        options.signUpUrl = body.signUpUrl
+      }
+      return options
     },
 
     sendCode: async (email, options) => {
@@ -227,7 +253,14 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       const response = await call('POST', 'sign-out')
       if (!response.ok) refuse(response, 'sign-out')
       if (response.status !== 200) return { portalSignedOut: false }
-      const body = (await response.json().catch(() => ({}))) as { portalSignedOut?: unknown }
+      const body = (await response.json().catch(() => ({}))) as {
+        portalSignedOut?: unknown
+        signedOut?: unknown
+        reason?: unknown
+      }
+      if (body.signedOut === false && body.reason === 'portal_session') {
+        return { portalSignedOut: false, signedOut: false, reason: 'portal_session' }
+      }
       return { portalSignedOut: body.portalSignedOut === true }
     },
 
