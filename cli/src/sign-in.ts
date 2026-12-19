@@ -261,7 +261,7 @@ export function signInWarnings(config: {
   }
   if (placement === 'portal') {
     return [
-      'signIn is replaced by "accounts" and will be removed: an app anyone can open that lets customers sign in is "placement": "public" with "accounts": "portal". A portal app lives only inside the customer portal and always requires sign-in',
+      'signIn is replaced by "accounts" and will be removed: an app anyone can open that lets customers sign in is "placement": "public" with "accounts": "portal", and a portal app lives only inside the customer portal. The platform moves existing apps like this one to public with portal accounts; change marcapony.json to match once the app\'s page shows it. A deploy does not move an app out of the portal (that is a request the owner approves on the app\'s page), so keep "signIn" until then',
     ]
   }
   return [

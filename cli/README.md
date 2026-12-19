@@ -735,7 +735,11 @@ public app with portal accounts:
   sign-in, and a public app with portal accounts always makes it optional.
   `"signIn": "required"` on a public app is refused. An app that had
   `"placement": "portal"` with `"signIn": "optional"` to be open to everyone is
-  now `"placement": "public"` with `"accounts": "portal"`.
+  now `"placement": "public"` with `"accounts": "portal"`. The platform moves
+  existing apps like this one there; change `marcapony.json` to match once the
+  app's page in the dashboard shows it. A deploy does not move an app out of
+  the portal (that is a request the owner approves on the app's page), so keep
+  `signIn` in the file until then.
 
 A mistake in these fields stops `marcapony app deploy` before the build.
 
