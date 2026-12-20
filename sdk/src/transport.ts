@@ -30,6 +30,12 @@ export interface RequestArgs {
   timeoutMs?: number
   /** False sends the request exactly once, whatever the method or key. */
   retry?: boolean
+  /**
+   * The body makes a retry safe (it carries its own idempotency key), so a
+   * failed attempt is retried like a GET, without an `Idempotency-Key`
+   * header: the server does not replay a stored answer for it.
+   */
+  retrySafe?: boolean
   /** Cancels the request from the caller's side. */
   signal?: AbortSignal
 }
@@ -65,7 +71,8 @@ export class Transport {
     const url = this.url(args)
     const init = this.init(args)
     const retryable =
-      args.retry !== false && (args.method === 'GET' || Boolean(args.idempotencyKey))
+      args.retry !== false &&
+      (args.method === 'GET' || Boolean(args.idempotencyKey) || args.retrySafe === true)
     const attempts = retryable ? this.options.maxRetries + 1 : 1
 
     let lastError: unknown = null

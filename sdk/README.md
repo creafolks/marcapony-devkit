@@ -1079,7 +1079,10 @@ const sent = await mp.notifications.send({
   the app (the path rule of `marcapony-sdk/host-protocol`), `tag` (at most 32
   of `A-Z a-z 0-9 _ -`) lets a newer notification replace an undelivered one,
   and `idempotencyKey` (at most 100 characters) makes a retried call send
-  once. An input that cannot be valid throws a `TypeError` before any
+  once. The key travels in the body only, so a refused send (the scope still
+  waiting for the owner, no portal account yet, the day's quota) can be tried
+  again with the same key once the cause is gone: the platform answers it
+  afresh. An input that cannot be valid throws a `TypeError` before any
   request. Keep personal data out of the text: it shows on a lock screen.
 - Errors: `ValidationError` (400 `invalid_*`), `InsufficientScopeError` (403
   `scope_missing`; `ScopePendingError` while the owner has not approved it),

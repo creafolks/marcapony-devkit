@@ -56,8 +56,45 @@ describe('notifications.send', () => {
     expect(calls[0]?.init.method).toBe('POST')
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual(input)
     const headers = calls[0]?.init.headers as Record<string, string>
-    expect(headers['Idempotency-Key']).toBe('reward-42')
+    // The key is in the body only, never the header the platform replays.
+    expect(headers['Idempotency-Key']).toBeUndefined()
     expect(headers['x-marcapony-identity']).toBeUndefined()
+  })
+
+  it('sends again with the same key after a refusal, and the server answers afresh', async () => {
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ error: { code: 'no_portal_user', message: 'no portal account' } }, 409),
+      jsonResponse(
+        {
+          error: {
+            code: 'scope_missing',
+            message: 'waiting',
+            details: { scope: 'notifications:send', pending: true },
+          },
+        },
+        403,
+      ),
+      jsonResponse({ data: { id: 'ntf_3', status: 'queued' } }, 202),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    expect(await failure(() => mp.notifications.send(input))).toBeInstanceOf(NoPortalUserError)
+    expect(await failure(() => mp.notifications.send(input))).toBeInstanceOf(ScopePendingError)
+    expect(await mp.notifications.send(input)).toEqual({ id: 'ntf_3', status: 'queued' })
+    expect(calls).toHaveLength(3)
+    for (const call of calls) {
+      expect((call.init.headers as Record<string, string>)['Idempotency-Key']).toBeUndefined()
+      expect(JSON.parse(String(call.init.body)).idempotencyKey).toBe('reward-42')
+    }
+  })
+
+  it('still retries a server error, as the body key makes it safe', async () => {
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ error: { code: 'server_error', message: 'try again' } }, 503),
+      jsonResponse({ data: { id: 'ntf_4', status: 'queued' } }, 202),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
+    expect(await mp.notifications.send(input)).toEqual({ id: 'ntf_4', status: 'queued' })
+    expect(calls).toHaveLength(2)
   })
 
   it('leaves out path and tag when not given, and hands back a simulated send', async () => {

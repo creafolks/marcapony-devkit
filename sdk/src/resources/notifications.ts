@@ -1,6 +1,6 @@
 import { appPathProblem, isNotificationCategoryId } from '../host-protocol.js'
 import { path } from '../path.js'
-import { create, type Transport } from '../transport.js'
+import { type Transport, unwrap } from '../transport.js'
 import type { NotificationInput, SentNotification } from '../types/index.js'
 
 const TAG = /^[A-Za-z0-9_-]{1,32}$/
@@ -74,7 +74,17 @@ export function notificationsResource(t: Transport) {
       }
       if (input.path !== undefined) body.path = input.path
       if (input.tag !== undefined) body.tag = input.tag
-      return create(t, path`/notifications`, body, { idempotencyKey: input.idempotencyKey })
+      // The key travels in the body only: the platform sends once per key,
+      // and a refusal (scope still waiting, no portal account yet, the day's
+      // quota) is answered afresh when the same key is tried again later.
+      return t
+        .request<{ data: SentNotification }>({
+          method: 'POST',
+          path: path`/notifications`,
+          body,
+          retrySafe: true,
+        })
+        .then(unwrap)
     },
   }
 }
