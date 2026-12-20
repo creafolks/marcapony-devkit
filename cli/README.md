@@ -692,7 +692,7 @@ older name for the same value and is still accepted.
 | ----------- | ---------------------- | ------------- |
 | `public`    | `none` or left out     | Open to anyone on its own address; nobody signs in |
 | `public`    | `customers`            | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
-| `portal`    | `portal` or left out   | Only inside the customer portal; sign-in is always required |
+| `portal`    | `customers` or left out | Only inside the customer portal; sign-in is always required |
 | `dashboard` | not allowed            | The team signs in to the dashboard |
 
 A game that anyone can play and that keeps a signed-in player's progress is a
