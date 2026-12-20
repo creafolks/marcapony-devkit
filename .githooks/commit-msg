@@ -12,14 +12,18 @@ fi
 
 subject=$(grep -v -e '^#' -e '^[[:space:]]*$' "$msg_file" | head -n 1)
 
+case "$subject" in
+  "Revert \""*) exit 0 ;;
+esac
+
 if [ "${CONVENTIONAL_STRICT:-0}" != "1" ]; then
   case "$subject" in
-    "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+    "Merge "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
   esac
 fi
 
 types='feat|fix|chore|docs|refactor|perf|test|build|ci|style|revert'
-pattern="^($types)(\([a-z0-9][a-z0-9._/,-]*\))?!?: [^ ].*"
+pattern="^($types)(\([A-Za-z0-9][A-Za-z0-9._/,-]*\))?!?: [^ ].*"
 
 fail() {
   echo "" >&2
@@ -42,8 +46,10 @@ if printf '%s\n' "$summary" | grep -Eq '^[A-Z][a-z]'; then
 fi
 
 header=$(printf '%s\n' "$subject" | sed -E 's/ \(#[0-9]+\)$//')
-if [ "${#header}" -gt 100 ]; then
-  fail "the subject is ${#header} characters, the limit is 100"
+# Count characters, not bytes: drop UTF-8 continuation bytes before counting.
+length=$(printf '%s' "$header" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
+if [ "$length" -gt 100 ]; then
+  fail "the subject is $length characters, the limit is 100"
 fi
 
 exit 0
