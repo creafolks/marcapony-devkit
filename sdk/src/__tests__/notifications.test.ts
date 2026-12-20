@@ -42,15 +42,14 @@ const input = {
 }
 
 async function failure(call: () => Promise<unknown>): Promise<unknown> {
-  return call().then(
-    () => null,
-    (error: unknown) => error,
-  )
+  return call().catch((error: unknown) => error)
 }
 
 describe('notifications.send', () => {
   it('posts the input and returns the id and status', async () => {
-    const { fetch, calls } = makeFetch([jsonResponse({ data: { id: 'ntf_1', status: 'queued' } }, 202)])
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ data: { id: 'ntf_1', status: 'queued' } }, 202),
+    ])
     const mp = createClient({ apiKey: KEY, baseUrl: BASE, fetch })
     expect(await mp.notifications.send(input)).toEqual({ id: 'ntf_1', status: 'queued' })
     expect(calls[0]?.url).toBe(`${BASE}/notifications`)

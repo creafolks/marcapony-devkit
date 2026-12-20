@@ -413,7 +413,10 @@ describe('connectHost: bridge v2', () => {
     const host = connectHost({ window: env.window })
     expect(host.bridgeVersion).toBe(0)
     expect(host.capabilities()).toEqual([])
-    env.deliver(initV2({ capabilities: ['toast', 'open-tab', 'resize', 'go'], visible: false }), PORTAL)
+    env.deliver(
+      initV2({ capabilities: ['toast', 'open-tab', 'resize', 'go'], visible: false }),
+      PORTAL,
+    )
     expect(host.surface).toBe('portal')
     expect(host.bridgeVersion).toBe(2)
     expect(host.capabilities()).toEqual(['toast', 'open-tab', 'go'])
@@ -497,7 +500,14 @@ describe('connectHost: bridge v2', () => {
     const env = fake({ ancestor: PORTAL })
     const host = connectHost({ window: env.window })
     env.deliver(initV2(), PORTAL)
-    for (const bad of ['orders', '/a/../admin', '/a/%2e%2e/admin', '/a//b', '/a\\b', `/${'x'.repeat(1000)}`]) {
+    for (const bad of [
+      'orders',
+      '/a/../admin',
+      '/a/%2e%2e/admin',
+      '/a//b',
+      '/a\\b',
+      `/${'x'.repeat(1000)}`,
+    ]) {
       expect(() => host.reportLocation(bad)).toThrow(TypeError)
       await expect(host.openInNewTab(bad)).rejects.toThrow(TypeError)
     }
@@ -558,7 +568,10 @@ describe('connectHost: bridge v2', () => {
     const request = lastOf(env, 'mp:open-tab')?.message as Record<string, unknown>
     expect(request.path).toBe('/orders')
     expect(typeof request.id).toBe('string')
-    env.deliver({ type: 'mp:open-tab:result', id: request.id, result: 'opened' }, 'https://evil.example')
+    env.deliver(
+      { type: 'mp:open-tab:result', id: request.id, result: 'opened' },
+      'https://evil.example',
+    )
     env.deliver({ type: 'mp:open-tab:result', id: request.id, result: 'blocked' }, PORTAL)
     expect(await result).toBe('blocked')
     expect(env.opened).toEqual([])
@@ -577,7 +590,10 @@ describe('connectHost: bridge v2', () => {
     const result = host.requestNotifications({ category: 'reward' })
     const request = lastOf(env, 'mp:notifications')?.message as Record<string, unknown>
     expect(request).toMatchObject({ type: 'mp:notifications', category: 'reward' })
-    env.deliver({ type: 'mp:notifications:result', id: request.id, result: 'needs_install' }, PORTAL)
+    env.deliver(
+      { type: 'mp:notifications:result', id: request.id, result: 'needs_install' },
+      PORTAL,
+    )
     expect(await result).toBe('needs_install')
     await expect(host.requestNotifications({ category: 'Reward!' })).rejects.toThrow(TypeError)
   })
@@ -622,7 +638,10 @@ describe('connectHost: bridge v2', () => {
     const env = fake({ ancestor: PORTAL })
     const host = connectHost({ window: env.window })
     host.applyTheme()
-    env.deliver(initV2({ theme: theme({ secondary: 'rgb(1 2 3)', cardForeground: 'rgb(4 5 6)' }) }), PORTAL)
+    env.deliver(
+      initV2({ theme: theme({ secondary: 'rgb(1 2 3)', cardForeground: 'rgb(4 5 6)' }) }),
+      PORTAL,
+    )
     expect(env.root.properties.get('--secondary')).toBe('1 2 3')
     expect(env.root.properties.get('--card-foreground')).toBe('4 5 6')
   })

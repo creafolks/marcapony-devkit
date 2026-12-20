@@ -308,6 +308,16 @@ function originOf(url: string): string | null {
   }
 }
 
+/** The address when it is an `https` URL, else null. */
+function httpsHref(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
 function requestId(prefix: string, seq: number): string {
   return `${prefix}${seq}-${Math.random().toString(36).slice(2, 10)}`
 }
@@ -544,7 +554,9 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
           capabilities = Object.freeze([...new Set(listed)])
           if (typeof message.visible === 'boolean') hostVisible = message.visible
         } else {
-          capabilities = Object.freeze(surface === 'dashboard' ? [...DASHBOARD_V1_CAPABILITIES] : [])
+          capabilities = Object.freeze(
+            surface === 'dashboard' ? [...DASHBOARD_V1_CAPABILITIES] : [],
+          )
         }
         endInitWait()
         const next = readTheme(message.theme)
@@ -692,7 +704,9 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
     reportLocation(path) {
       const problem = appPathProblem(path)
       if (problem) {
-        throw new TypeError(`marcapony-sdk/host: ${JSON.stringify(path)} is not a valid path: ${problem}`)
+        throw new TypeError(
+          `marcapony-sdk/host: ${JSON.stringify(path)} is not a valid path: ${problem}`,
+        )
       }
       lastReported = path
       send({ type: MESSAGE_TYPES.location, path })
@@ -703,13 +717,11 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
       const originalPush = history?.pushState
       const originalReplace = history?.replaceState
       if (history && originalPush && originalReplace) {
-        history.pushState = function pushState(...args: Parameters<History['pushState']>) {
+        history.pushState = (...args: Parameters<History['pushState']>) => {
           originalPush.apply(history, args)
           reportCurrent()
         }
-        history.replaceState = function replaceState(
-          ...args: Parameters<History['replaceState']>
-        ) {
+        history.replaceState = (...args: Parameters<History['replaceState']>) => {
           originalReplace.apply(history, args)
           reportCurrent()
         }
@@ -800,18 +812,15 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
       return whenSettled<OpenTabResult>(ask, 'unsupported')
     },
     openExternal(url) {
-      let parsed: URL | null = null
-      try {
-        parsed = new URL(url)
-      } catch {
-        parsed = null
-      }
-      if (!parsed || parsed.protocol !== 'https:') {
-        throw new TypeError(`marcapony-sdk/host: openExternal needs an https address, not ${JSON.stringify(url)}`)
+      const href = httpsHref(url)
+      if (!href) {
+        throw new TypeError(
+          `marcapony-sdk/host: openExternal needs an https address, not ${JSON.stringify(url)}`,
+        )
       }
       // Always the app's own window.open: the sandbox lets the tab escape it,
       // and `noopener` leaves the page no handle on the app.
-      win.open(parsed.href, '_blank', 'noopener')
+      win.open(href, '_blank', 'noopener')
     },
     requestNotifications(options) {
       const category = options?.category
@@ -823,13 +832,16 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
         )
       }
       const optInUrl = options.optInUrl
-      if (optInUrl !== undefined && originOf(optInUrl)?.startsWith('https://') !== true) {
+      const optInHref = optInUrl === undefined ? null : httpsHref(optInUrl)
+      if (optInUrl !== undefined && !optInHref) {
         return Promise.reject(
-          new TypeError(`marcapony-sdk/host: optInUrl must be an https address, not ${JSON.stringify(optInUrl)}`),
+          new TypeError(
+            `marcapony-sdk/host: optInUrl must be an https address, not ${JSON.stringify(optInUrl)}`,
+          ),
         )
       }
       const elsewhere = (): Promise<NotificationPermissionResult> => {
-        if (optInUrl) win.open(optInUrl, '_blank', 'noopener')
+        if (optInHref) win.open(optInHref, '_blank', 'noopener')
         return Promise.resolve('unsupported')
       }
       if (!framed) return elsewhere()
@@ -858,7 +870,10 @@ export function connectHost(options: ConnectHostOptions = {}): Host {
       send({ type: MESSAGE_TYPES.identity, signedIn: signedIn === true }, 'dashboard')
     },
     reportError(message) {
-      send({ type: MESSAGE_TYPES.error, message: String(message).slice(0, LIMITS.error) }, 'dashboard')
+      send(
+        { type: MESSAGE_TYPES.error, message: String(message).slice(0, LIMITS.error) },
+        'dashboard',
+      )
     },
     applyTheme(element) {
       const target = element ?? win.document.documentElement

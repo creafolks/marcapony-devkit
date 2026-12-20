@@ -87,7 +87,14 @@ describe('protocol constants', () => {
       'input',
       'ring',
     ]
-    const dashboard = ['primaryText', 'popover', 'popoverForeground', 'success', 'warning', 'chart1']
+    const dashboard = [
+      'primaryText',
+      'popover',
+      'popoverForeground',
+      'success',
+      'warning',
+      'chart1',
+    ]
     for (const key of [...portal, ...dashboard]) {
       expect(THEME_COLOR_KEYS).toContain(key as (typeof THEME_COLOR_KEYS)[number])
     }
@@ -98,7 +105,14 @@ describe('protocol constants', () => {
   it('checks notification category ids', () => {
     expect(isNotificationCategoryId('reward')).toBe(true)
     expect(isNotificationCategoryId('booking_reminder')).toBe(true)
-    for (const bad of ['r', 'Reward', '1reward', 'reward-ready', 'x'.repeat(33), 'platform.transactional']) {
+    for (const bad of [
+      'r',
+      'Reward',
+      '1reward',
+      'reward-ready',
+      'x'.repeat(33),
+      'platform.transactional',
+    ]) {
       expect(isNotificationCategoryId(bad)).toBe(false)
     }
   })

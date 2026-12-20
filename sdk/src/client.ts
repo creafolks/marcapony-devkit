@@ -25,10 +25,7 @@ import {
 import { customersResource, type CustomersResource } from './resources/customers.js'
 import { eventsResource, type EventsResource } from './resources/events.js'
 import { libraryItemsResource, type LibraryItemsResource } from './resources/library-items.js'
-import {
-  notificationsResource,
-  type NotificationsResource,
-} from './resources/notifications.js'
+import { notificationsResource, type NotificationsResource } from './resources/notifications.js'
 import {
   formSubmissionsResource,
   type FormSubmissionsResource,
