@@ -4,6 +4,39 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.29.0] - 2026-12-20
+
+### Added
+
+- `options().signUpForm`: what the portal's sign-up asks for, so an app can
+  ask for it in place. `{ profile: { name, username, password }, fields }`,
+  or null when registration is not open. Types `SignUpForm`, `SignUpProfile`,
+  `SignUpField`, `SignUpFieldType`.
+- `verifyCode()` answers `{ signedIn: false, needsProfile: true, fields,
+  expiresAt }` for a correct code, a new address and a sign-up that asks for
+  more than the e-mail. Type `VerifyCodeResult`.
+- `auth.completeSignUp(fields)`: finishes that sign-up and signs the visitor
+  in. Throws `SignUpError` (a `BrowserAuthError`) with `code`
+  `invalid_field`, `username_taken` or `pending_expired`.
+- `auth.usernameAvailable(name)` and `auth.changeUsername(name)`. Type
+  `UsernameAvailability`.
+- `signUpSheet(options)` in `marcapony-sdk/browser`: the sign-up fields in an
+  accessible dialog (a bottom sheet on narrow screens), styled with
+  `--mp-sheet-*` CSS variables. Types `SignUpSheetOptions`,
+  `SignUpSheetResult`, `SignUpSheetMessages`.
+- `validateUsername()`, `checkSignUpField()`, `RESERVED_USERNAMES`,
+  `USERNAME_MIN_LENGTH`, `USERNAME_MAX_LENGTH`.
+- `Identity.username` on the server and `username` in the signed-in state of
+  `auth.me()`: the customer's username, or null.
+
+### Changed
+
+- `SignInOptions` has `signUpForm` and the signed-in `SignedInState` has
+  `username`. A hand-written value of either type must set them now (`null`
+  is fine).
+
+These need a platform release that is not live yet.
+
 ## [0.28.0] - 2026-12-19
 
 ### Added

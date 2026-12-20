@@ -12,6 +12,8 @@
  * the page is on when they are called (`detectAppBase`).
  */
 
+import { type UsernameProblem, validateUsername } from './username.js'
+
 /** What the account offers to a visitor who is not signed in. */
 export interface SignInOptions {
   /** Whether a code can be sent to an e-mail address from inside the app. */
@@ -31,6 +33,68 @@ export interface SignInOptions {
    * of `signInUrl()`. Absent otherwise.
    */
   signUpUrl?: string
+  /**
+   * What a sign-up asks for, so the app can ask for it in place
+   * (`signUpSheet()`, or its own form). Null when registration is not open,
+   * and on platforms that do not describe it.
+   */
+  signUpForm: SignUpForm | null
+}
+
+/** What the portal's sign-up asks for besides the e-mail address. */
+export interface SignUpProfile {
+  /** First and last name. */
+  name: 'off' | 'optional' | 'required'
+  username: 'off' | 'optional' | 'required'
+  /** False: accounts sign up and sign in with an e-mail code only. */
+  password: boolean
+}
+
+export type SignUpFieldType =
+  | 'text'
+  | 'email'
+  | 'phone'
+  | 'date'
+  | 'select'
+  | 'textarea'
+  | 'username'
+
+/**
+ * One field of the sign-up form. `key` is `firstName`, `lastName`,
+ * `username`, or the key of an extra field the business added. `label` is in
+ * the visitor's language.
+ */
+export interface SignUpField {
+  key: 'firstName' | 'lastName' | 'username' | (string & {})
+  type: SignUpFieldType
+  required: boolean
+  label: string
+  /** The choices of a `select` field. */
+  options?: string[]
+  /** `pattern` is matched against the whole value, as in an HTML `pattern`. */
+  validation?: { minLength?: number; maxLength?: number; pattern?: string }
+}
+
+/** The portal's sign-up form: its profile and every field it asks for. */
+export interface SignUpForm {
+  profile: SignUpProfile
+  fields: SignUpField[]
+}
+
+/**
+ * The answer to `verifyCode()`. With `needsProfile`, the code was right and
+ * the address is new, but the sign-up needs more: ask for `fields` and send
+ * them with `completeSignUp()` before `expiresAt` (about ten minutes). The
+ * visitor is not signed in until then.
+ */
+export type VerifyCodeResult =
+  | { signedIn: boolean; needsProfile?: false }
+  | { signedIn: false; needsProfile: true; fields: SignUpField[]; expiresAt: string }
+
+/** What `usernameAvailable()` answers. `reason` says why a name cannot be used. */
+export interface UsernameAvailability {
+  available: boolean
+  reason?: 'taken' | UsernameProblem
 }
 
 /**
@@ -58,7 +122,14 @@ export interface SignOutResult {
  */
 export type SignedInState =
   | { signedIn: false }
-  | { signedIn: true; access: true; email: string; name: string | null }
+  | {
+      signedIn: true
+      access: true
+      email: string
+      name: string | null
+      /** The visitor's username on this account, or null when they have none. */
+      username: string | null
+    }
   | { signedIn: true; access: false; email?: string; name?: string | null }
 
 export interface SendCodeOptions {
@@ -99,6 +170,31 @@ export class BrowserAuthError extends Error {
   }
 }
 
+/**
+ * A refused sign-up or username change. `code` is `invalid_field` (see
+ * `field` and `reason`), `username_taken`, or `pending_expired` (the
+ * ten minutes after the code ran out: start again with a new code).
+ */
+export class SignUpError extends BrowserAuthError {
+  readonly code: 'invalid_field' | 'username_taken' | 'pending_expired'
+  /** The field that was refused, for `invalid_field`. */
+  readonly field?: string
+  /** Why it was refused, for `invalid_field`, such as `required` or `length`. */
+  readonly reason?: string
+
+  constructor(
+    status: number,
+    code: SignUpError['code'],
+    details: { field?: string; reason?: string } = {},
+  ) {
+    super(status, `The sign-up was refused: ${code}`)
+    this.name = 'SignUpError'
+    this.code = code
+    if (details.field !== undefined) this.field = details.field
+    if (details.reason !== undefined) this.reason = details.reason
+  }
+}
+
 export interface BrowserAuth {
   /** What the account offers. Ask before drawing the form. */
   options: () => Promise<SignInOptions>
@@ -111,9 +207,29 @@ export interface BrowserAuth {
   /**
    * Signs the visitor in with the code from the e-mail. `signedIn` is false
    * for a wrong, used or expired code, and for anything that is not six digits
-   * (no request is made for that).
+   * (no request is made for that). For a new address whose sign-up asks for
+   * more (a username, say), the answer has `needsProfile: true` and the fields
+   * to ask for: show them (`signUpSheet()`) and call `completeSignUp()`.
    */
-  verifyCode: (email: string, code: string) => Promise<{ signedIn: boolean }>
+  verifyCode: (email: string, code: string) => Promise<VerifyCodeResult>
+  /**
+   * Finishes a sign-up that `verifyCode()` answered with `needsProfile`:
+   * creates the account with these values (by field `key`) and signs the
+   * visitor in. Throws `SignUpError` for a refused value, a taken username or
+   * a sign-up that waited too long.
+   */
+  completeSignUp: (fields: Record<string, string>) => Promise<{ signedIn: true }>
+  /**
+   * Whether a username can be taken on this account. A name that breaks the
+   * rule (`validateUsername()`) is answered without a request.
+   */
+  usernameAvailable: (username: string) => Promise<UsernameAvailability>
+  /**
+   * Changes the signed-in visitor's username; the old one is free again at
+   * once. Resolves to the name as stored. Throws `SignUpError`
+   * (`invalid_field` or `username_taken`).
+   */
+  changeUsername: (username: string) => Promise<{ username: string }>
   /** Who is signed in. For display only: the server decides with `identity()`. */
   me: () => Promise<SignedInState>
   /**
@@ -132,6 +248,15 @@ export interface BrowserAuth {
   signInUrl: (options?: SignInUrlOptions) => string
 }
 
+export {
+  RESERVED_USERNAMES,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
+  type UsernameCheck,
+  type UsernameProblem,
+  validateUsername,
+} from './username.js'
+
 const PREFIX = '/_marcapony'
 const CODE = /^\d{6}$/
 const MOUNT = /^\/_apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?=\/|$)/
@@ -144,6 +269,73 @@ const MOUNT = /^\/_apps\/[a-z0-9]+(?:-[a-z0-9]+)*(?=\/|$)/
 export function detectAppBase(): string {
   if (typeof location === 'undefined') return ''
   return MOUNT.exec(location.pathname)?.[0] ?? ''
+}
+
+const FIELD_TYPES: readonly SignUpFieldType[] = [
+  'text',
+  'email',
+  'phone',
+  'date',
+  'select',
+  'textarea',
+  'username',
+]
+const LEVELS = ['off', 'optional', 'required'] as const
+
+function isAvailabilityReason(value: unknown): value is UsernameAvailability['reason'] {
+  return value === 'taken' || value === 'length' || value === 'characters' || value === 'reserved'
+}
+
+function readLevel(value: unknown): SignUpProfile['name'] {
+  return LEVELS.includes(value as SignUpProfile['name']) ? (value as SignUpProfile['name']) : 'off'
+}
+
+/** The fields of an answer, without the ones the helper does not understand. */
+function readFields(value: unknown): SignUpField[] {
+  if (!Array.isArray(value)) return []
+  const fields: SignUpField[] = []
+  for (const item of value as Record<string, unknown>[]) {
+    if (!item || typeof item !== 'object') continue
+    const { key, type, label } = item
+    if (typeof key !== 'string' || key === '') continue
+    if (!FIELD_TYPES.includes(type as SignUpFieldType)) continue
+    const field: SignUpField = {
+      key,
+      type: type as SignUpFieldType,
+      required: item.required === true,
+      label: typeof label === 'string' && label !== '' ? label : key,
+    }
+    if (Array.isArray(item.options)) {
+      field.options = item.options.filter((o): o is string => typeof o === 'string')
+    }
+    const rules = item.validation as Record<string, unknown> | null | undefined
+    if (rules && typeof rules === 'object') {
+      const validation: NonNullable<SignUpField['validation']> = {}
+      if (typeof rules.minLength === 'number') validation.minLength = rules.minLength
+      if (typeof rules.maxLength === 'number') validation.maxLength = rules.maxLength
+      if (typeof rules.pattern === 'string' && rules.pattern !== '') {
+        validation.pattern = rules.pattern
+      }
+      if (Object.keys(validation).length > 0) field.validation = validation
+    }
+    fields.push(field)
+  }
+  return fields
+}
+
+function readSignUpForm(value: unknown): SignUpForm | null {
+  if (!value || typeof value !== 'object') return null
+  const { profile, fields } = value as { profile?: unknown; fields?: unknown }
+  if (!profile || typeof profile !== 'object') return null
+  const p = profile as Record<string, unknown>
+  return {
+    profile: {
+      name: readLevel(p.name),
+      username: readLevel(p.username),
+      password: p.password === true,
+    },
+    fields: readFields(fields),
+  }
 }
 
 function isReturnPath(value: string): boolean {
@@ -189,6 +381,27 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     )
   }
 
+  async function refuseSignUp(response: Response, route: string): Promise<never> {
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: unknown
+      field?: unknown
+      reason?: unknown
+    }
+    if (response.status === 400 && body.error === 'invalid_field') {
+      throw new SignUpError(400, 'invalid_field', {
+        ...(typeof body.field === 'string' ? { field: body.field } : {}),
+        ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+      })
+    }
+    if (response.status === 409 && body.error === 'username_taken') {
+      throw new SignUpError(409, 'username_taken', { field: 'username' })
+    }
+    if (response.status === 410 && body.error === 'pending_expired') {
+      throw new SignUpError(410, 'pending_expired')
+    }
+    refuse(response, route)
+  }
+
   return {
     options: async () => {
       const response = await call('GET', 'options')
@@ -198,10 +411,12 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         emailCode: body.emailCode === true,
         signUp: body.signUp === 'app' || body.signUp === 'hosted' ? body.signUp : 'closed',
         google: body.google === true,
+        signUpForm: null,
       }
       if (typeof body.signUpUrl === 'string' && /^https?:\/\//i.test(body.signUpUrl)) {
         options.signUpUrl = body.signUpUrl
       }
+      options.signUpForm = readSignUpForm(body.signUpForm)
       return options
     },
 
@@ -219,8 +434,52 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       const response = await call('POST', 'email-code/verify', { email, code: digits })
       if (response.status === 401) return { signedIn: false }
       if (!response.ok) refuse(response, 'email-code/verify')
-      const body = (await response.json()) as { signedIn?: unknown }
+      const body = (await response.json()) as {
+        signedIn?: unknown
+        needsProfile?: unknown
+        fields?: unknown
+        expiresAt?: unknown
+      }
+      if (body.needsProfile === true) {
+        return {
+          signedIn: false,
+          needsProfile: true,
+          fields: readFields(body.fields),
+          expiresAt: typeof body.expiresAt === 'string' ? body.expiresAt : '',
+        }
+      }
       return { signedIn: body.signedIn === true }
+    },
+
+    completeSignUp: async (fields) => {
+      const response = await call('POST', 'sign-up/complete', { fields })
+      if (!response.ok) await refuseSignUp(response, 'sign-up/complete')
+      return { signedIn: true }
+    },
+
+    usernameAvailable: async (username) => {
+      const check = validateUsername(username)
+      if (!check.ok) return { available: false, reason: check.reason }
+      const response = await call(
+        'GET',
+        `username-available?${new URLSearchParams({ u: check.value }).toString()}`,
+      )
+      if (!response.ok) refuse(response, 'username-available')
+      const body = (await response.json()) as { available?: unknown; reason?: unknown }
+      if (body.available === true) return { available: true }
+      return {
+        available: false,
+        ...(isAvailabilityReason(body.reason) ? { reason: body.reason } : {}),
+      }
+    },
+
+    changeUsername: async (username) => {
+      const response = await call('POST', 'profile/username', { username })
+      if (!response.ok) await refuseSignUp(response, 'profile/username')
+      const body = (await response.json().catch(() => ({}))) as { username?: unknown }
+      if (typeof body.username === 'string') return { username: body.username }
+      const check = validateUsername(username)
+      return { username: check.ok ? check.value : username.trim() }
     },
 
     me: async () => {
@@ -230,6 +489,7 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         signedIn?: unknown
         email?: unknown
         name?: unknown
+        username?: unknown
         access?: unknown
       }
       if (body.signedIn !== true) return { signedIn: false }
@@ -246,7 +506,8 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       // Only an explicit refusal is false, so an answer without the field
       // reads as before.
       if (typeof body.email !== 'string') return { signedIn: false }
-      return { signedIn: true, access: true, email: body.email, name }
+      const username = typeof body.username === 'string' ? body.username : null
+      return { signedIn: true, access: true, email: body.email, name, username }
     },
 
     signOut: async () => {
@@ -282,3 +543,12 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
  * site's `/_apps/<slug>` address alike: the address is read on each call.
  */
 export const auth: BrowserAuth = createBrowserAuth()
+
+export {
+  checkSignUpField,
+  type SignUpFieldProblem,
+  type SignUpSheetMessages,
+  type SignUpSheetOptions,
+  type SignUpSheetResult,
+  signUpSheet,
+} from './sign-up-sheet.js'

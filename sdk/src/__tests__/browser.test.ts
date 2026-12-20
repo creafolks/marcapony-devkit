@@ -25,7 +25,12 @@ const json = (body: unknown, status = 200) =>
 describe('browser auth', () => {
   it('reads the sign-in options from the app host', async () => {
     const { calls, auth: a } = stub(() => json({ emailCode: true, signUp: 'hosted', google: true }))
-    expect(await a.options()).toEqual({ emailCode: true, signUp: 'hosted', google: true })
+    expect(await a.options()).toEqual({
+      emailCode: true,
+      signUp: 'hosted',
+      google: true,
+      signUpForm: null,
+    })
     expect(calls[0]!.url).toBe('/_marcapony/auth/options')
     expect(calls[0]!.init.method).toBe('GET')
     expect(calls[0]!.init.credentials).toBe('same-origin')
@@ -34,7 +39,12 @@ describe('browser auth', () => {
 
   it('treats an answer it does not understand as nothing offered', async () => {
     const { auth: a } = stub(() => json({ signUp: 'later' }))
-    expect(await a.options()).toEqual({ emailCode: false, signUp: 'closed', google: false })
+    expect(await a.options()).toEqual({
+      emailCode: false,
+      signUp: 'closed',
+      google: false,
+      signUpForm: null,
+    })
   })
 
   it('sends a code as a same-origin JSON post', async () => {
@@ -83,6 +93,7 @@ describe('browser auth', () => {
       signedIn: true,
       email: 'a@b.co',
       name: 'Ada',
+      username: null,
       access: true,
     })
 
@@ -91,6 +102,7 @@ describe('browser auth', () => {
       signedIn: true,
       email: 'a@b.co',
       name: null,
+      username: null,
       access: true,
     })
   })
@@ -162,12 +174,14 @@ describe('browser auth', () => {
       signUp: 'hosted',
       google: false,
       signUpUrl: 'https://accounts.example.com/register',
+      signUpForm: null,
     })
     const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
     expect(await unsafe.auth.options()).toEqual({
       emailCode: false,
       signUp: 'hosted',
       google: false,
+      signUpForm: null,
     })
   })
 

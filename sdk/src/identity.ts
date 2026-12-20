@@ -41,6 +41,11 @@ export interface Identity {
    * null otherwise. Display only: the platform checks the role on every call.
    */
   staffRole: string | null
+  /**
+   * The customer's username on this account, or null when they have none (and
+   * for team members). Display only.
+   */
+  username: string | null
 }
 
 interface Jwk {
@@ -216,6 +221,12 @@ export function createIdentityVerifier(options: IdentityVerifierOptions) {
         staffRole:
           claims.kind === 'customer' && typeof claims.srl === 'string' && claims.srl.length > 0
             ? claims.srl
+            : null,
+        username:
+          claims.kind === 'customer' &&
+          typeof claims.username === 'string' &&
+          claims.username.length > 0
+            ? claims.username
             : null,
       }
     } catch {
