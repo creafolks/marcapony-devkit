@@ -518,6 +518,8 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `dataAccess`         | no       | Whose data the app works with: `account`, `visitor`, `customer` or `team`       |
 | `apiScopes`          | no       | The API scopes the server key needs, as names or `{ "scope", "reason" }` (at most 50); see "API scopes and the owner's approval" |
 | `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
+| `browserFeatures`    | no       | Browser features the app's frame may use, such as `camera` (at most 12); see "Browser features" |
+| `notifications`      | no       | The notification categories the app sends its customers; see "Notifications" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
 | `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
 | `signIn`             | no       | Replaced by `accounts`; still accepted for a while, with a warning              |
@@ -788,6 +790,80 @@ browser, passes it to its server, and the server calls
 the SDK README). The declaration belongs to the deployed version, so every
 deploy must carry `"reservationInvites": true`; a deploy that leaves it out
 turns the invite page off.
+
+### Browser features
+
+The portal and the dashboard show an app in a frame, and a frame gets a browser
+feature such as the camera only when the page around it allows it. Declare what
+the app uses in `browserFeatures`, as names or with a short reason the owner
+reads:
+
+```jsonc
+{
+  "browserFeatures": [
+    "fullscreen",
+    { "feature": "camera", "reason": { "tr": "Müşterinin QR kodunu okumak için", "en": "To scan the customer's QR code" } }
+  ]
+}
+```
+
+- Given at deploy: `fullscreen`, `clipboard-write`, `web-share`,
+  `screen-wake-lock`.
+- Given after the business owner approves them on the app's page in the
+  dashboard (a request, like a scope): `camera`, `microphone`, `geolocation`,
+  `display-capture`, `clipboard-read`, `payment`,
+  `publickey-credentials-get`, `storage-access`. The browser's own prompt
+  then names the business's site, not the app. A version that asks for more
+  waits for the owner; what the app had stays.
+- Refused before the build: `notifications` (browsers never let a framed app
+  ask; use `host.requestNotifications()` from `marcapony-sdk/host` and the
+  `notifications` field) and hardware (`usb`, `serial`, `hid`, `bluetooth`,
+  `midi`).
+- Each feature is allowed for the app's own address only. At most 12, each
+  once. Leaving the field out keeps the app's features as they are. Needs
+  manifest 2 or 3 and a platform release that is not live yet.
+
+The deploy prints a waiting feature as `browser feature camera ("…")` under
+"Waiting for the owner's approval".
+
+### Notifications
+
+An app that works with its customers declares the notifications its server
+sends with `mp.notifications.send()` (see the SDK README). Each category is a
+switch the customer has in the portal's settings:
+
+```jsonc
+{
+  "dataAccess": "customer",
+  "apiScopes": ["notifications:send"],
+  "notifications": {
+    "categories": [
+      {
+        "id": "reward",
+        "label": { "tr": "Ödülün hazır olduğunda", "en": "When your reward is ready" },
+        "kind": "transactional",
+        "emailFallback": true
+      }
+    ]
+  }
+}
+```
+
+- 1 to 10 categories. `id` is 2 to 32 of `a-z`, `0-9` and `_`, starting with a
+  letter, and is what the server sends with. `label.tr` is required.
+- `kind` is `transactional`: about something the customer did or has with the
+  business (a reward, a booking, an order). Marketing notifications are
+  refused.
+- `emailFallback: true` sends one e-mail instead when the customer has no
+  working push subscription and has not opened the notification in the portal
+  within two hours.
+- The app needs `"dataAccess": "customer"` and the `notifications:send` scope
+  in `apiScopes`, which the business owner approves on the app's page. The CLI
+  refuses the block before the build when either is missing.
+- In the browser, ask the customer with `host.requestNotifications({ category })`
+  from `marcapony-sdk/host`: the portal shows its own card and the browser's
+  prompt.
+- Needs manifest 2 or 3 and a platform release that is not live yet.
 
 ### Events and actions
 
