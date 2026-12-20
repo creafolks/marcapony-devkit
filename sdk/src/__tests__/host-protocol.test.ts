@@ -14,7 +14,7 @@ describe('the path rule', () => {
     for (const ok of [
       '/',
       '/orders',
-      '/orders/o1?tab=open&next=https://x.example//y',
+      '/orders/o1?tab=open&next=https%3A%2F%2Fx.example%2Fy',
       '/a.b/c..d/e.',
       '/search?q=%2e%2e',
       `/${'x'.repeat(999)}`,
@@ -31,6 +31,8 @@ describe('the path rule', () => {
       'https://evil.example/',
       '//evil.example',
       '/a//b',
+      '/a?next=https://x.example',
+      '/a#//x',
       '/a/../admin',
       '/a/./b',
       '/..',

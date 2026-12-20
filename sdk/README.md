@@ -227,9 +227,10 @@ again.
 
 Paths follow one rule, the same in the SDK and in every host
 (`isSafeAppPath` and `appPathProblem` in `marcapony-sdk/host-protocol`): a
-path starts with `/`, has at most 1,000 characters, no backslash and no
-control character, and its path part has no `//`, no `.` or `..` segment and
-no `%2e`, `%2f` or `%5c`. Never put a secret in a reported path: the host
+path starts with `/`, has at most 1,000 characters, no `//` anywhere (a
+query included: encode an address you carry in one), no backslash and no
+control character, and its path part has no `.` or `..` segment and no
+`%2e`, `%2f` or `%5c`. Never put a secret in a reported path: the host
 shows it in its address bar.
 
 ### Notifications from the browser

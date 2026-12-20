@@ -158,11 +158,13 @@ function hasControlCharacter(value: string): boolean {
 }
 
 /**
- * Why a path of the app fails the path rule, or null when it passes. The rule:
- * it starts with `/`, is at most 1,000 characters, and holds no backslash and
- * no control character; its path part (before `?` or `#`) has no `//`, no `.`
- * or `..` segment and no encoded dot, slash or backslash (`%2e`, `%2f`, `%5c`
- * in any case). A browser resolves those, so a path that passed without the
+ * Why a path of the app fails the path rule, or null when it passes. The rule,
+ * the same on the platform and in both hosts: it starts with `/`, is at most
+ * 1,000 characters, and holds no `//` anywhere (a query included), no
+ * backslash and no control character; its path part (before `?` or `#`) has
+ * no `.` or `..` segment and no encoded dot, slash or backslash (`%2e`,
+ * `%2f`, `%5c` in any case). Encode an address carried in a query
+ * (`?next=https%3A%2F%2F...`). A browser resolves those, so a path that passed without the
  * check could reach another origin or walk out of an app mounted under a path.
  */
 export function appPathProblem(path: unknown): string | null {
@@ -171,8 +173,8 @@ export function appPathProblem(path: unknown): string | null {
   if (path.length > LIMITS.path) return `a path is at most ${LIMITS.path} characters`
   if (path.includes('\\')) return 'a path has no backslash'
   if (hasControlCharacter(path)) return 'a path has no control characters'
+  if (path.includes('//')) return 'a path has no "//"'
   const pathPart = path.split(/[?#]/, 1)[0] ?? ''
-  if (pathPart.includes('//')) return 'a path has no "//"'
   if (/%(2e|2f|5c)/i.test(pathPart)) return 'a path has no encoded ".", "/" or "\\"'
   if (pathPart.split('/').some((segment) => segment === '.' || segment === '..')) {
     return 'a path has no "." or ".." segment'
