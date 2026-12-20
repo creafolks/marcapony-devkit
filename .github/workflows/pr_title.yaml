@@ -1,0 +1,32 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    name: Conventional Commit title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .githooks
+          sparse-checkout-cone-mode: false
+
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          CONVENTIONAL_STRICT: "1"
+        run: |
+          title_file="$RUNNER_TEMP/pr-title.txt"
+          printf '%s\n' "$PR_TITLE" > "$title_file"
+          sh .githooks/commit-msg "$title_file"
