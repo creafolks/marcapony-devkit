@@ -4,6 +4,59 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.30.0] - 2026-12-20
+
+### Added
+
+- `marcapony-sdk/host-protocol`: the messages between a framed app and its
+  host, with no dependencies. Message types (`MESSAGE_TYPES`) and payload
+  types, `Capability` and `CAPABILITIES`, `BRIDGE_VERSION`, the theme keys
+  (`THEME_COLORS`, `THEME_COLOR_KEYS`, the portal's and the dashboard's in
+  one list), `LIMITS`, the path rule (`isSafeAppPath`, `appPathProblem`) and
+  `isNotificationCategoryId`.
+- Host bridge version 2 in `connectHost()`: the greeting is
+  `mp:ready { bridge: 2 }` and a version 2 host answers with `mp:init`
+  naming its surface and capabilities. Against an older host the version 1
+  behaviour stays.
+- `host.bridgeVersion`, `host.capabilities()`, `host.visible` and
+  `host.onVisibility(callback)` (from `mp:visibility` and the tab's own
+  visibility).
+- `host.reportLocation(path)`, `host.trackLocation()` (`mp:location` on
+  every history change, `mp:navigate` to a version 1 host) and
+  `host.onGo(callback)` (`mp:go`).
+- `host.openInNewTab(path?)` (`mp:open-tab`, resolves `'opened'`,
+  `'blocked'` or `'unsupported'`), `host.openExternal(url)` (https only,
+  `noopener`), `host.requestNotifications({ category, optInUrl? })`
+  (`mp:notifications`) and `host.onViewport(callback)` / `host.viewport`
+  (`mp:viewport`).
+- `HostSurface` has `'site'`, for a host that frames the app in a site
+  section.
+- `mp.notifications.send(input)` on the server client: notifies one customer
+  in the portal inbox and by push. Types `NotificationInput`,
+  `SentNotification`, `NotificationsResource`. Errors
+  `NotificationCategoryError` (`category_unknown`) and `NoPortalUserError`
+  (`no_portal_user`); `scope_missing` is an `InsufficientScopeError`,
+  `quota_exceeded` a `RateLimitError` that is never retried, and any other
+  400 `invalid_*` code a `ValidationError`.
+
+### Changed
+
+- In the portal, `toast`, `confirm` and `open` reach a host that lists them
+  in `capabilities()`; before, they were dropped there. `confirm` resolves
+  false at once only where the host cannot ask.
+- `navigate(path)` uses the stricter path rule of `host-protocol` (no `//`,
+  `.` or `..` segment or encoded dot, slash or backslash in the path part,
+  at most 1,000 characters) and logs a path it drops. Hosts refused such
+  paths already.
+- `applyTheme()` also writes `--card-foreground`, `--secondary`,
+  `--secondary-foreground`, `--accent`, `--accent-foreground`,
+  `--destructive-foreground` and `--input` when the host sends them.
+- A locale such as `en-US` from a host is read as `en`.
+
+The bridge version 2 calls need a platform release that is not live yet; until
+then the hosts answer as version 1. `notifications.send` needs a platform
+release that is not live yet.
+
 ## [0.29.0] - 2026-12-20
 
 ### Added
