@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createBrowserAuth, type SignedInState, type SignInOptions } from 'marcapony-sdk/browser'
+import {
+  createBrowserAuth,
+  type SignedInState,
+  type SignInOptions,
+  signUpSheet,
+} from 'marcapony-sdk/browser'
 import { api, errorMessage } from './api'
 
 const ROUND_SECONDS = 5
@@ -12,7 +17,12 @@ const mount = /^\/_apps\/[^/]+/.exec(location.pathname)?.[0] ?? ''
 const auth = createBrowserAuth({ base: mount })
 
 /** What a visitor gets under a site's address, where only the hosted sign-in page exists. */
-const HOSTED_ONLY: SignInOptions = { emailCode: false, signUp: 'hosted', google: false }
+const HOSTED_ONLY: SignInOptions = {
+  emailCode: false,
+  signUp: 'hosted',
+  google: false,
+  signUpForm: null,
+}
 
 /**
  * Sign-in inside the app. `auth` calls routes Marcapony serves on the app's
@@ -44,8 +54,19 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
     setBusy(true)
     setError(null)
     try {
-      const { signedIn } = await auth.verifyCode(email.trim(), code.trim())
-      if (signedIn) onSignedIn()
+      const result = await auth.verifyCode(email.trim(), code.trim())
+      if (result.needsProfile) {
+        // A new player, and the sign-up asks for more than the e-mail (a
+        // username, say): ask for it over the game, then the account exists.
+        const done = await signUpSheet({ fields: result.fields, auth })
+        if (done.signedIn) onSignedIn()
+        else if (done.reason === 'expired') {
+          setSent(false)
+          setError('That took too long. Ask for a new code.')
+        }
+        return
+      }
+      if (result.signedIn) onSignedIn()
       else setError('That code is wrong or has expired. Ask for a new one.')
     } catch (err) {
       setError(errorMessage(err))
@@ -140,7 +161,7 @@ export function App() {
       try {
         const me = await api<{ signedIn: boolean; email?: string }>('api/me')
         if (me.signedIn && me.email) {
-          setWho({ signedIn: true, email: me.email, name: null, access: true })
+          setWho({ signedIn: true, email: me.email, name: null, username: null, access: true })
         } else {
           setWho({ signedIn: false })
           setOffer(HOSTED_ONLY)
@@ -151,7 +172,14 @@ export function App() {
       }
     } else {
       try {
-        const state = await auth.me()
+        let state = await auth.me()
+        if (!state.signedIn && state.needsProfile) {
+          // The e-mail link proved a new address; the sign-up still needs its
+          // fields (a username, say). Ask for them over the game.
+          const form = (await auth.options()).signUpForm
+          const done = await signUpSheet({ fields: form?.fields ?? [], auth })
+          state = done.signedIn ? await auth.me() : { signedIn: false }
+        }
         setWho(state)
         if (!state.signedIn) setOffer(await auth.options())
       } catch {
@@ -236,7 +264,7 @@ export function App() {
       ) : null}
       {who?.signedIn && who.access ? (
         <p className="actions">
-          <span className="muted">Signed in as {who.name ?? who.email}</span>
+          <span className="muted">Signed in as {who.username ?? who.name ?? who.email}</span>
           {mount === '' ? (
             <button type="button" onClick={() => void signOut()}>
               Sign out

@@ -41,9 +41,16 @@ address under `/_marcapony/`:
 | `auth.me()`                           | Who is signed in, and whether they may use the app     |
 | `auth.options()`                      | Whether a code can be sent, and how new accounts start |
 | `auth.sendCode(email)`                | E-mails a six-digit code and a sign-in link            |
-| `auth.verifyCode(email, code)`        | Signs the visitor in                                   |
+| `auth.verifyCode(email, code)`        | Signs the visitor in, or asks for the sign-up fields   |
+| `signUpSheet({ fields })`             | Asks a new visitor for those fields and creates the account |
 | `auth.signInUrl({ returnTo })`        | The full sign-in page: password, Google, registration  |
 | `auth.signOut()`                      | Signs the visitor out of this app                      |
+
+When the portal's sign-up asks for more than the e-mail (a username, for
+example), `verifyCode` answers `needsProfile` with the fields to ask for, and
+the game opens `signUpSheet()` over itself. Match it to the game's look with
+the `--mp-sheet-*` CSS variables (`--mp-sheet-bg`, `--mp-sheet-fg`,
+`--mp-sheet-primary`, `--mp-sheet-radius`, `--mp-sheet-font`).
 
 The server never sees a password, a code or the session. It asks
 `identityOf(...)` who the request is from, and the platform limits

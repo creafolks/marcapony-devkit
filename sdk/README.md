@@ -155,7 +155,8 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
   `who.can(id)` checks a permission from your `marcapony.json`, and
   `who.preview` is true while the owner previews the app (writes are simulated),
   and `who.surface` is `'dashboard'` for a team member using the app inside the
-  Marcapony dashboard and `'portal'` otherwise.
+  Marcapony dashboard and `'portal'` otherwise. `who.username` is the
+  customer's username on the account, or null (always null for a team member).
 - A customer-facing app without an identity gets 403 `identity_required`
   (`PermissionDeniedError`) on customer data, even with the scope.
 - Never read, log or forward the identity header or the portal cookie.
@@ -258,7 +259,7 @@ configure:
 ```ts
 import { auth } from 'marcapony-sdk/browser'
 
-const state = await auth.me() // { signedIn: false } or { signedIn: true, access, email, name }
+const state = await auth.me() // { signedIn: false } or { signedIn: true, access, email, name, username }
 ```
 
 There are two ways to sign a visitor in.
@@ -279,7 +280,7 @@ The page can carry the app's look instead of the portal's: declare
 handles a password:
 
 ```ts
-const offer = await auth.options() // { emailCode, signUp, google }
+const offer = await auth.options() // { emailCode, signUp, google, signUpForm }
 if (offer.emailCode) {
   await auth.sendCode(email, { locale: 'en' })
   const { signedIn } = await auth.verifyCode(email, code)
@@ -338,6 +339,62 @@ full sign-in page works on that address.
 
 Locally (`bun run dev`) there are no such routes and nobody is signed in; try
 sign-in on the deployed app.
+
+### Sign-up fields in the app
+
+The business chooses what a sign-up asks for: only the e-mail address, a
+username and the e-mail, or the full form with a name and a password, plus
+any extra fields of its own. `options().signUpForm` describes it
+(`{ profile: { name, username, password }, fields }`, null when registration
+is not open); each field has a `key`, a `type`, `required`, a `label` in the
+visitor's language, and `options` and `validation` where they apply.
+
+When the sign-up has no password, a new visitor signs up with the e-mail code.
+If the profile asks for more than the address, `verifyCode` answers
+`needsProfile` with the fields to ask for. The address is proven by then, so
+asking does not reveal whether it had an account. Ask for the fields and send
+them within about ten minutes (`expiresAt`):
+
+```ts
+import { auth, signUpSheet } from 'marcapony-sdk/browser'
+
+const result = await auth.verifyCode(email, code)
+if (result.needsProfile) {
+  const done = await signUpSheet({ fields: result.fields })
+  // { signedIn: true }, or { signedIn: false, reason: 'cancelled' | 'expired' }
+}
+```
+
+A visitor who opens the e-mail link instead of typing the code comes back to
+the app with the sign-up still waiting: `auth.me()` answers
+`{ signedIn: false, needsProfile: true }`. Open the sheet with
+`(await auth.options()).signUpForm.fields` then.
+
+`signUpSheet()` draws the fields in a dialog over the page (a bottom sheet on
+narrow screens), with labels, keyboard focus kept inside, Esc to close and
+errors read out with their field. It checks the values as the platform does,
+asks whether a username is free while the visitor types, and calls
+`auth.completeSignUp()`. Its own texts are in English or Turkish (`locale`,
+or the page's `lang`), and `messages` replaces any of them. Match it to the
+app with CSS variables: `--mp-sheet-bg`, `--mp-sheet-fg`,
+`--mp-sheet-primary`, `--mp-sheet-primary-fg`, `--mp-sheet-error`,
+`--mp-sheet-radius` and `--mp-sheet-font`. A page with a strict
+`style-src` passes its `nonce`.
+
+To draw the form yourself, use the same pieces:
+
+- `auth.completeSignUp(fields)` creates the account and signs the visitor
+  in. It throws `SignUpError` with `code` `invalid_field` (and `field`,
+  `reason`), `username_taken`, or `pending_expired` (send a new code).
+- `auth.usernameAvailable(name)` answers `{ available, reason? }`; a name that
+  breaks the rule is answered without a request.
+- `validateUsername(name)` and `checkSignUpField(field, value)` apply the
+  rules locally: a username has 3 to 24 letters, digits, `_`, `.` or `-`, does
+  not start or end with `.` or `-`, and is not a reserved name. Case does not
+  make two names different.
+- `auth.changeUsername(name)` changes the signed-in visitor's username.
+
+These need a platform release that is not live yet.
 
 ## Your app's own records
 

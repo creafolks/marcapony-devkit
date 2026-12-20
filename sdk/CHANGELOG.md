@@ -4,6 +4,52 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.29.0] - 2026-12-20
+
+### Added
+
+- `options().signUpForm`: what the portal's sign-up asks for, so an app can
+  ask for it in place. `{ profile: { name, username, password }, fields }`,
+  or null when registration is not open. Types `SignUpForm`, `SignUpProfile`,
+  `SignUpField`, `SignUpFieldType`.
+- `verifyCode()` answers `{ signedIn: false, needsProfile: true, fields,
+  expiresAt }` for a correct code, a new address and a sign-up that asks for
+  more than the e-mail. Type `VerifyCodeResult`.
+- `options({ locale })` and `verifyCode(email, code, { locale })`: the
+  language of the sign-up field labels. Type `LocaleOptions`.
+- `auth.completeSignUp(fields)`: finishes that sign-up and signs the visitor
+  in. Throws `SignUpError` (a `BrowserAuthError`) with `code`
+  `invalid_field`, `username_taken` or `pending_expired`.
+- `auth.usernameAvailable(name)` and `auth.changeUsername(name)`. Type
+  `UsernameAvailability`. `usernameAvailable` throws `RateLimitedError`
+  (`retryAfterSeconds`) on a 429; the sheet waits that long before checking
+  again. `changeUsername` throws `BrowserAuthError` (401) without a session.
+- `signUpSheet(options)` in `marcapony-sdk/browser`: the sign-up fields in an
+  accessible dialog (a bottom sheet on narrow screens), styled with
+  `--mp-sheet-*` CSS variables. Types `SignUpSheetOptions`,
+  `SignUpSheetResult`, `SignUpSheetMessages`.
+- `validateUsername()`, `foldUsername()`, `checkSignUpField()`, `RESERVED_USERNAMES`,
+  `USERNAME_MIN_LENGTH`, `USERNAME_MAX_LENGTH`.
+- `Identity.username` on the server, `username` in the signed-in state of
+  `auth.me()` and `MeProfile.username` (`me.profile.get()`): the customer's
+  username, or null.
+- `auth.me()` answers `{ signedIn: false, needsProfile: true }` while a
+  sign-up proven by the e-mail link waits for its fields: ask for
+  `options().signUpForm.fields` and call `completeSignUp()`.
+
+### Changed
+
+- `SignInOptions` has `signUpForm` and the signed-in `SignedInState` has
+  `username`. A hand-written value of either type must set them now (`null`
+  is fine).
+- Upgrade and handle `needsProfile` before the business turns on a sign-up
+  profile that asks for fields (a username, say). Until then a correct code
+  for a new address reads as a wrong one: 0.28 and earlier answer
+  `{ signedIn: false }` for it, and on 0.29 code that only reads `signedIn`
+  does the same.
+
+These need a platform release that is not live yet.
+
 ## [0.28.0] - 2026-12-19
 
 ### Added

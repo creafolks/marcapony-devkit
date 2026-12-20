@@ -118,6 +118,19 @@ describe('identity()', () => {
     expect(member?.staffRole).toBeNull()
   })
 
+  it('exposes the username of a customer token, null otherwise', async () => {
+    const pair = await keyPair()
+    const mp = await clientFor(pair)
+    const named = await mp.identity(requestWith(await sign(pair, claims({ username: 'Ada' }))))
+    expect(named?.username).toBe('Ada')
+    const unnamed = await mp.identity(requestWith(await sign(pair, claims())))
+    expect(unnamed?.username).toBeNull()
+    const member = await mp.identity(
+      requestWith(await sign(pair, claims({ kind: 'member', username: 'Ada' }))),
+    )
+    expect(member?.username).toBeNull()
+  })
+
   it('returns null for no header, a forged signature, another app, or an expired token', async () => {
     const pair = await keyPair()
     const mp = await clientFor(pair)
