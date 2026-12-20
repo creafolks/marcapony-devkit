@@ -684,12 +684,14 @@ before it reaches an account.
 ### Sign-in
 
 `placement` says where an app lives and `accounts` says who can sign in to it.
-With `"accounts": "portal"` the account's portal customers can sign in.
+With `"accounts": "customers"` the account's customers can sign in (the
+account needs Üyelik, its customer accounts, switched on). `"portal"` is the
+older name for the same value and is still accepted.
 
 | `placement` | `accounts`             | What it means |
 | ----------- | ---------------------- | ------------- |
 | `public`    | `none` or left out     | Open to anyone on its own address; nobody signs in |
-| `public`    | `portal`               | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
+| `public`    | `customers`            | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
 | `portal`    | `portal` or left out   | Only inside the customer portal; sign-in is always required |
 | `dashboard` | not allowed            | The team signs in to the dashboard |
 
@@ -700,7 +702,7 @@ public app with portal accounts:
 {
   "runtime": "2026-12",
   "placement": "public",
-  "accounts": "portal",
+  "accounts": "customers",
   "dataAccess": "customer",
   "signInScreen": {
     "title": { "en": "Welcome back", "tr": "Tekrar hoş geldin" },
@@ -735,7 +737,7 @@ public app with portal accounts:
   sign-in, and a public app with portal accounts always makes it optional.
   `"signIn": "required"` on a public app is refused. An app that had
   `"placement": "portal"` with `"signIn": "optional"` to be open to everyone is
-  now `"placement": "public"` with `"accounts": "portal"`. The platform moves
+  now `"placement": "public"` with `"accounts": "customers"`. The platform moves
   existing apps like this one there; change `marcapony.json` to match once the
   app's page in the dashboard shows it. A deploy does not move an app out of
   the portal (that is a request the owner approves on the app's page), so keep
@@ -904,7 +906,7 @@ A mistake in these fields stops `marcapony app deploy` before the build.
 ### Collections
 
 An app with `"dataAccess": "customer"` (a portal app, or a public app with
-`"accounts": "portal"`) can keep its own JSON records for each signed-in
+`"accounts": "customers"`) can keep its own JSON records for each signed-in
 customer. Declare the collections, deploy, and use them through
 `mp.forRequest(request).me.records(name)` in the SDK:
 
