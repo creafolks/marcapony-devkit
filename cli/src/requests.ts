@@ -21,6 +21,7 @@ export type PendingRequest =
   | { kind: 'scope'; value: string; reason?: string | null }
   | { kind: 'placement'; value: string; dataAccess?: string | null }
   | { kind: 'data_access'; value: string }
+  | { kind: 'browser_feature'; value: string; reason?: unknown }
 
 /**
  * The lines `app deploy` prints about the requests. Empty when the platform
@@ -96,9 +97,24 @@ function describePending(request: PendingRequest): string {
     }
     case 'data_access':
       return `data access ${request.value}`
+    case 'browser_feature': {
+      const reason = reasonText(request.reason)
+      return `browser feature ${request.value}${reason ? ` ("${reason}")` : ''}`
+    }
     default:
       return String((request as { value: string }).value)
   }
+}
+
+/** A reason as the platform may send it: a text, or `{ tr, en }`. */
+function reasonText(reason: unknown): string | null {
+  if (typeof reason === 'string') return reason || null
+  if (typeof reason === 'object' && reason !== null) {
+    const { en, tr } = reason as { en?: unknown; tr?: unknown }
+    if (typeof en === 'string' && en) return en
+    if (typeof tr === 'string' && tr) return tr
+  }
+  return null
 }
 
 function stringsOf(value: unknown): string[] {
