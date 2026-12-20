@@ -42,7 +42,7 @@ describe('signInProblems', () => {
   })
 
   it('refuses the fields on a public app without portal accounts', () => {
-    const needs = 'needs "accounts": "portal", so visitors can sign in with the portal\'s accounts'
+    const needs = 'needs "accounts": "customers", so visitors can sign in with the portal\'s accounts'
     expect(signInProblems({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
       `signIn ${needs}`,
     ])
@@ -82,17 +82,17 @@ describe('signInProblems', () => {
         dataAccess: 'visitor',
       }),
     ).toEqual([
-      'a public app with "accounts": "portal" works with the signed-in customer\'s data: "dataAccess" is "customer" (it is "visitor")',
+      'a public app with "accounts": "customers" works with the signed-in customer\'s data: "dataAccess" is "customer" (it is "visitor")',
     ])
     expect(signInProblems({ manifest: 2, accounts: 'portal', dataAccess: 'account' })).toEqual([
-      'an app with "accounts": "portal" has "dataAccess": "customer" (or "team" in the portal), not "account"',
+      'an app with "accounts": "customers" has "dataAccess": "customer" (or "team" in the portal), not "account"',
     ])
     expect(signInProblems({ manifest: 2, accounts: 'portal', dataAccess: 'team' })).toEqual([])
   })
 
   it('refuses a portal app without portal accounts', () => {
     expect(signInProblems({ manifest: 2, placement: 'portal', accounts: 'none' })).toEqual([
-      'a portal app always uses the portal\'s accounts: "accounts" is "portal" or left out. For an app without sign-in use "placement": "public"',
+      'a portal app always uses the portal\'s accounts: "accounts" is "customers" or left out. For an app without sign-in use "placement": "public"',
     ])
   })
 
@@ -101,7 +101,7 @@ describe('signInProblems', () => {
       'accounts does not apply to "placement": "dashboard": the team signs in to the dashboard',
     ])
     expect(signInProblems({ manifest: 2, placement: 'public', accounts: 'everyone' })).toEqual([
-      'accounts is "portal" or "none"',
+      'accounts is "customers" or "none"',
     ])
   })
 
@@ -184,13 +184,13 @@ describe('signInWarnings', () => {
 
   it('points a public app with optional sign-in to accounts', () => {
     expect(signInWarnings({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
-      'signIn is replaced by "accounts" and will be removed: with "accounts": "portal" a public app\'s sign-in is always optional, so remove "signIn"',
+      'signIn is replaced by "accounts" and will be removed: with "accounts": "customers" a public app\'s sign-in is always optional, so remove "signIn"',
     ])
   })
 
   it('points a portal app with optional sign-in to a public app with portal accounts', () => {
     const [warning] = signInWarnings({ manifest: 2, placement: 'portal', signIn: 'optional' })
-    expect(warning).toContain('"placement": "public" with "accounts": "portal"')
+    expect(warning).toContain('"placement": "public" with "accounts": "customers"')
   })
 
   it('tells a portal app that required sign-in is the default', () => {
@@ -213,7 +213,7 @@ describe('the published schema', () => {
   ) as { properties: Record<string, { enum?: string[]; properties?: Record<string, unknown> }> }
 
   it('describes the sign-in fields', () => {
-    expect(schema.properties.accounts?.enum).toEqual(['none', 'portal'])
+    expect(schema.properties.accounts?.enum).toEqual(['none', 'customers', 'portal'])
     expect(schema.properties.signIn?.enum).toEqual(['required', 'optional'])
     expect(Object.keys(schema.properties.signInScreen?.properties ?? {}).sort()).toEqual([
       'background',
@@ -258,7 +258,7 @@ describe('deploy', () => {
       }) as typeof globalThis.fetch,
     }).catch((err: unknown) => err)
     expect(failure).toBeInstanceOf(CliError)
-    expect((failure as CliError).message).toContain('signIn needs "accounts": "portal"')
+    expect((failure as CliError).message).toContain('signIn needs "accounts": "customers"')
     expect(calls).toEqual([])
   })
 })

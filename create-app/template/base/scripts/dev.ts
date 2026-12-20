@@ -37,7 +37,7 @@ function hasSignIn(): boolean {
       placement?: string
       accounts?: string
     }
-    return config.placement === 'portal' || config.accounts === 'portal'
+    return config.placement === 'portal' || (config.accounts === 'portal' || config.accounts === 'customers')
   } catch {
     return false
   }

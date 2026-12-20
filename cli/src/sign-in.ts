@@ -4,14 +4,22 @@
  * checks the same rules again at deploy and is the one that decides.
  *
  * `placement` says where the app lives and `accounts` says who can sign in to
- * it. `"accounts": "portal"` lets the account's portal customers sign in: on a
+ * it. `"accounts": "customers"` lets the account's portal customers sign in: on a
  * public app sign-in is always optional and the app works with
  * `"dataAccess": "customer"`; a portal app always uses the portal's accounts
  * and always requires sign-in. A dashboard app takes no `accounts`: the team
  * signs in to the dashboard.
  */
 
-export const ACCOUNTS_VALUES = ['none', 'portal'] as const
+export const ACCOUNTS_VALUES = ['none', 'customers', 'portal'] as const
+
+/**
+ * `customers` (the account's customer accounts) replaces `portal`, which the
+ * platform reads as the same value forever. The checks below work on `portal`.
+ */
+export function normalizeAccounts(accounts: unknown): unknown {
+  return accounts === 'customers' ? 'portal' : accounts
+}
 export const SIGN_IN_MODES = ['required', 'optional'] as const
 export const SIGN_IN_LAYOUTS = ['centered', 'split-left', 'split-right'] as const
 export const SIGN_IN_BACKGROUND_TYPES = ['none', 'solid', 'gradient', 'image'] as const
@@ -105,25 +113,25 @@ const DASHBOARD_SIGN_IN = 'the team signs in to the dashboard'
 function accountsProblems(placement: unknown, accounts: unknown, dataAccess: unknown): string[] {
   if (accounts === undefined) return []
   if (!(ACCOUNTS_VALUES as readonly unknown[]).includes(accounts)) {
-    return ['accounts is "portal" or "none"']
+    return ['accounts is "customers" or "none"']
   }
   if (placement === 'dashboard') {
     return [`accounts does not apply to "placement": "dashboard": ${DASHBOARD_SIGN_IN}`]
   }
   if (placement === 'portal' && accounts === 'none') {
     return [
-      'a portal app always uses the portal\'s accounts: "accounts" is "portal" or left out. For an app without sign-in use "placement": "public"',
+      'a portal app always uses the portal\'s accounts: "accounts" is "customers" or left out. For an app without sign-in use "placement": "public"',
     ]
   }
   if (accounts !== 'portal' || dataAccess === undefined) return []
   if (placement === 'public' && dataAccess !== 'customer') {
     return [
-      `a public app with "accounts": "portal" works with the signed-in customer's data: "dataAccess" is "customer" (it is "${String(dataAccess)}")`,
+      `a public app with "accounts": "customers" works with the signed-in customer's data: "dataAccess" is "customer" (it is "${String(dataAccess)}")`,
     ]
   }
   if (placement === undefined && dataAccess !== 'customer' && dataAccess !== 'team') {
     return [
-      `an app with "accounts": "portal" has "dataAccess": "customer" (or "team" in the portal), not "${String(dataAccess)}"`,
+      `an app with "accounts": "customers" has "dataAccess": "customer" (or "team" in the portal), not "${String(dataAccess)}"`,
     ]
   }
   return []
@@ -132,7 +140,7 @@ function accountsProblems(placement: unknown, accounts: unknown, dataAccess: unk
 /**
  * Why the file's `signIn` or `signInScreen` cannot apply; null when it can or
  * when that depends on stored values, which the platform checks. A public app
- * has to say `"accounts": "portal"` in the file for them.
+ * has to say `"accounts": "customers"` in the file for them.
  */
 function needsAccountsProblem(field: string, placement: unknown, accounts: unknown): string | null {
   if (placement === 'dashboard') {
@@ -140,7 +148,7 @@ function needsAccountsProblem(field: string, placement: unknown, accounts: unkno
   }
   if (placement === 'portal' || accounts === 'portal') return null
   if (placement === undefined && accounts === undefined) return null
-  return `${field} needs "accounts": "portal", so visitors can sign in with the portal's accounts`
+  return `${field} needs "accounts": "customers", so visitors can sign in with the portal's accounts`
 }
 
 /** Every problem with the sign-in fields the file states; empty when there is none. */
@@ -153,7 +161,8 @@ export function signInProblems(config: {
   signInScreen?: unknown
 }): string[] {
   const problems: string[] = []
-  const { placement, accounts, dataAccess, signIn, signInScreen } = config
+  const { placement, dataAccess, signIn, signInScreen } = config
+  const accounts = normalizeAccounts(config.accounts)
 
   // The first format has no place for these fields: a deploy would leave them out.
   if (config.manifest !== 2 && config.manifest !== 3) {
@@ -261,10 +270,10 @@ export function signInWarnings(config: {
   }
   if (placement === 'portal') {
     return [
-      'signIn is replaced by "accounts" and will be removed: an app anyone can open that lets customers sign in is "placement": "public" with "accounts": "portal", and a portal app lives only inside the customer portal. The platform moves existing apps like this one to public with portal accounts; change marcapony.json to match once the app\'s page shows it. A deploy does not move an app out of the portal (that is a request the owner approves on the app\'s page), so keep "signIn" until then',
+      'signIn is replaced by "accounts" and will be removed: an app anyone can open that lets customers sign in is "placement": "public" with "accounts": "customers", and a portal app lives only inside the customer portal. The platform moves existing apps like this one to public with portal accounts; change marcapony.json to match once the app\'s page shows it. A deploy does not move an app out of the portal (that is a request the owner approves on the app\'s page), so keep "signIn" until then',
     ]
   }
   return [
-    'signIn is replaced by "accounts" and will be removed: with "accounts": "portal" a public app\'s sign-in is always optional, so remove "signIn"',
+    'signIn is replaced by "accounts" and will be removed: with "accounts": "customers" a public app\'s sign-in is always optional, so remove "signIn"',
   ]
 }

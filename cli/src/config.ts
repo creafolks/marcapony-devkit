@@ -74,7 +74,8 @@ export interface MarcaponyConfig {
    * stored value alone; a change the platform does not apply at deploy becomes
    * a request the owner approves on the app's page. Version 2.
    */
-  accounts?: 'none' | 'portal'
+  /** `customers`; `portal` is its older name and still works. */
+  accounts?: 'none' | 'customers' | 'portal'
   /**
    * Whose data the app works with. On the site: `account` (every customer's
    * records, for integrations and back-office tools) or `visitor` (catalog,
