@@ -132,6 +132,15 @@ export type SignedInState =
     }
   | { signedIn: true; access: false; email?: string; name?: string | null }
 
+/**
+ * The visitor's language, such as `tr` or `en`, for the labels of the
+ * sign-up fields. Without it the browser's `Accept-Language` decides for
+ * `options()`, and the portal's own language for `verifyCode()`.
+ */
+export interface LocaleOptions {
+  locale?: string
+}
+
 export interface SendCodeOptions {
   /** The language of the e-mail, such as `tr` or `en`. Defaults to the account's. */
   locale?: string
@@ -197,7 +206,7 @@ export class SignUpError extends BrowserAuthError {
 
 export interface BrowserAuth {
   /** What the account offers. Ask before drawing the form. */
-  options: () => Promise<SignInOptions>
+  options: (options?: LocaleOptions) => Promise<SignInOptions>
   /**
    * Sends a six-digit code and a sign-in link to the address. Resolves the
    * same way whether or not anything was sent, so it cannot be used to find
@@ -211,7 +220,7 @@ export interface BrowserAuth {
    * more (a username, say), the answer has `needsProfile: true` and the fields
    * to ask for: show them (`signUpSheet()`) and call `completeSignUp()`.
    */
-  verifyCode: (email: string, code: string) => Promise<VerifyCodeResult>
+  verifyCode: (email: string, code: string, options?: LocaleOptions) => Promise<VerifyCodeResult>
   /**
    * Finishes a sign-up that `verifyCode()` answered with `needsProfile`:
    * creates the account with these values (by field `key`) and signs the
@@ -404,8 +413,11 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
   }
 
   return {
-    options: async () => {
-      const response = await call('GET', 'options')
+    options: async (request) => {
+      const query = request?.locale
+        ? `?${new URLSearchParams({ locale: request.locale }).toString()}`
+        : ''
+      const response = await call('GET', `options${query}`)
       if (!response.ok) refuse(response, 'options')
       const body = (await response.json()) as Partial<Record<keyof SignInOptions, unknown>>
       const options: SignInOptions = {
@@ -429,10 +441,14 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       if (!response.ok) refuse(response, 'email-code/send')
     },
 
-    verifyCode: async (email, code) => {
+    verifyCode: async (email, code, options) => {
       const digits = code.trim()
       if (!CODE.test(digits)) return { signedIn: false }
-      const response = await call('POST', 'email-code/verify', { email, code: digits })
+      const response = await call('POST', 'email-code/verify', {
+        email,
+        code: digits,
+        ...(options?.locale ? { locale: options.locale } : {}),
+      })
       if (response.status === 401) return { signedIn: false }
       if (!response.ok) refuse(response, 'email-code/verify')
       const body = (await response.json()) as {

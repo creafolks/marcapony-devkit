@@ -15,6 +15,8 @@ minor release may contain breaking changes; each one is listed below.
 - `verifyCode()` answers `{ signedIn: false, needsProfile: true, fields,
   expiresAt }` for a correct code, a new address and a sign-up that asks for
   more than the e-mail. Type `VerifyCodeResult`.
+- `options({ locale })` and `verifyCode(email, code, { locale })`: the
+  language of the sign-up field labels. Type `LocaleOptions`.
 - `auth.completeSignUp(fields)`: finishes that sign-up and signs the visitor
   in. Throws `SignUpError` (a `BrowserAuthError`) with `code`
   `invalid_field`, `username_taken` or `pending_expired`.

@@ -188,6 +188,18 @@ describe('sign-up through the browser helpers', () => {
     })
   })
 
+  it('asks for the labels in the visitor language', async () => {
+    const { calls, auth } = stub(() => json({ signedIn: false }))
+    await auth.options({ locale: 'tr' })
+    expect(calls[0]!.url).toBe('/_marcapony/auth/options?locale=tr')
+    await auth.verifyCode('a@b.co', '123456', { locale: 'tr' })
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({
+      email: 'a@b.co',
+      code: '123456',
+      locale: 'tr',
+    })
+  })
+
   it('completes a sign-up with the fields', async () => {
     const { calls, auth } = stub(() => json({ signedIn: true }))
     expect(await auth.completeSignUp({ username: 'ada' })).toEqual({ signedIn: true })
