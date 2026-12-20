@@ -33,6 +33,8 @@ export const BROWSER_FEATURES: readonly string[] = [
 ]
 
 export const MAX_BROWSER_FEATURES = 12
+/** A reason, per language, as the platform caps it. A blank one is dropped there. */
+export const MAX_REASON_LENGTH = 200
 
 const HARDWARE_FEATURES: readonly string[] = ['usb', 'serial', 'hid', 'bluetooth', 'midi']
 
@@ -60,8 +62,11 @@ function reasonProblem(feature: string, reason: unknown): string | null {
     if (key !== 'tr' && key !== 'en') {
       return `the reason of "${feature}" has only "tr" and "en", not "${key}"`
     }
-    if (typeof value !== 'string' || !value.trim()) {
+    if (typeof value !== 'string') {
       return `the reason of "${feature}" in "${key}" is a text`
+    }
+    if (value.length > MAX_REASON_LENGTH) {
+      return `the reason of "${feature}" in "${key}" has at most ${MAX_REASON_LENGTH} characters`
     }
   }
   return null

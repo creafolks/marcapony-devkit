@@ -51,6 +51,12 @@ describe('browserFeaturesProblems', () => {
       'browserFeatures[0] has an unknown field "why"',
       'the reason of "camera" is { "tr": "...", "en": "..." }',
     ])
+    // As the platform: at most 200 characters per language, and a blank one is
+    // accepted (the platform drops it).
+    expect(problemsOf([{ feature: 'camera', reason: { tr: 'x'.repeat(201) } }])).toEqual([
+      'the reason of "camera" in "tr" has at most 200 characters',
+    ])
+    expect(problemsOf([{ feature: 'camera', reason: { tr: '  ', en: 'To scan' } }])).toEqual([])
     const thirteen = [...AUTO_BROWSER_FEATURES, ...APPROVAL_BROWSER_FEATURES, 'fullscreen']
     expect(problemsOf(thirteen)).toContain('browserFeatures has at most 12 entries')
     expect(problemsOf('camera')).toHaveLength(1)
@@ -98,6 +104,24 @@ describe('notificationsProblems', () => {
       '"notifications:send" scope in apiScopes',
     )
     expect(notificationsProblems(notifying({ apiScopes: undefined }))).toHaveLength(1)
+  })
+
+  it('refuses the scope alone on an app without customer data access, as the platform does', () => {
+    const scopeOnly = { manifest: 2, apiScopes: ['notifications:send'] }
+    expect(notificationsProblems({ ...scopeOnly, dataAccess: 'customer' })).toEqual([])
+    expect(notificationsProblems(scopeOnly)).toEqual([])
+    expect(notificationsProblems({ ...scopeOnly, dataAccess: 'account' })[0]).toContain(
+      'the "notifications:send" scope:',
+    )
+    expect(notificationsProblems({ ...scopeOnly, placement: 'dashboard' })).toHaveLength(1)
+  })
+
+  it('caps a label at 60 characters, as the platform does', () => {
+    const long = { ...REWARD, label: { tr: 'x'.repeat(61), en: 'y'.repeat(61) } }
+    expect(notificationsProblems(notifying({ notifications: { categories: [long] } }))).toEqual([
+      'notifications.categories[0].label.tr has at most 60 characters',
+      'notifications.categories[0].label.en has at most 60 characters',
+    ])
   })
 
   it('refuses marketing, bad ids, duplicates and missing labels', () => {

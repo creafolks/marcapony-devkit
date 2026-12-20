@@ -7,6 +7,8 @@
 
 export const MAX_NOTIFICATION_CATEGORIES = 10
 export const NOTIFICATIONS_SCOPE = 'notifications:send'
+/** A category label, per language, as the platform caps it. */
+export const MAX_CATEGORY_LABEL = 60
 
 const CATEGORY_ID = /^[a-z][a-z0-9_]{1,31}$/
 const CATEGORY_KEYS: readonly string[] = ['id', 'label', 'kind', 'emailFallback']
@@ -40,8 +42,13 @@ function categoryProblems(category: unknown, index: number, seen: Set<string>): 
   if (!label || typeof label.tr !== 'string' || !label.tr.trim()) {
     problems.push(`${where}.label needs "tr", the name the customer sees (and "en")`)
   } else {
+    if (label.tr.trim().length > MAX_CATEGORY_LABEL) {
+      problems.push(`${where}.label.tr has at most ${MAX_CATEGORY_LABEL} characters`)
+    }
     if (label.en !== undefined && (typeof label.en !== 'string' || !label.en.trim())) {
       problems.push(`${where}.label.en is a text`)
+    } else if (typeof label.en === 'string' && label.en.trim().length > MAX_CATEGORY_LABEL) {
+      problems.push(`${where}.label.en has at most ${MAX_CATEGORY_LABEL} characters`)
     }
     const extraLabel = Object.keys(label).find((key) => key !== 'tr' && key !== 'en')
     if (extraLabel) problems.push(`${where}.label has only "tr" and "en", not "${extraLabel}"`)
@@ -59,7 +66,23 @@ function categoryProblems(category: unknown, index: number, seen: Set<string>): 
   return problems
 }
 
-/** Every problem with `notifications`; empty when the block is absent or right. */
+/** Why the app's data access cannot send to customers, or null. */
+function dataAccessProblem(config: { placement?: unknown; dataAccess?: unknown }): string | null {
+  if (config.placement === 'dashboard') {
+    return 'notifications go to customers: a dashboard app works with team data'
+  }
+  if (config.dataAccess !== undefined && config.dataAccess !== 'customer') {
+    return `notifications go to the app's customers, so the app needs "dataAccess": "customer" (it is "${String(config.dataAccess)}")`
+  }
+  return null
+}
+
+/**
+ * Every problem with `notifications` and the `notifications:send` scope;
+ * empty when neither is declared or both are right. The scope alone, on an
+ * app that does not work with customer data, is refused as the platform
+ * refuses it.
+ */
 export function notificationsProblems(config: {
   manifest?: unknown
   placement?: unknown
@@ -68,7 +91,12 @@ export function notificationsProblems(config: {
   notifications?: unknown
 }): string[] {
   const value = config.notifications
-  if (value === undefined) return []
+  if (value === undefined) {
+    if (config.manifest !== 2 && config.manifest !== 3) return []
+    if (!declaresScope(config.apiScopes, NOTIFICATIONS_SCOPE)) return []
+    const problem = dataAccessProblem(config)
+    return problem ? [`the "${NOTIFICATIONS_SCOPE}" scope: ${problem}`] : []
+  }
   if (config.manifest !== 2 && config.manifest !== 3) return ['notifications needs "manifest": 2']
   const block = asRecord(value)
   if (!block) return ['notifications is { "categories": [...] }']
@@ -89,13 +117,8 @@ export function notificationsProblems(config: {
       problems.push(...categoryProblems(category, index, seen))
     })
   }
-  if (config.placement === 'dashboard') {
-    problems.push('notifications go to customers: a dashboard app works with team data')
-  } else if (config.dataAccess !== undefined && config.dataAccess !== 'customer') {
-    problems.push(
-      `notifications go to the app's customers, so the app needs "dataAccess": "customer" (it is "${String(config.dataAccess)}")`,
-    )
-  }
+  const accessProblem = dataAccessProblem(config)
+  if (accessProblem) problems.push(accessProblem)
   if (!declaresScope(config.apiScopes, NOTIFICATIONS_SCOPE)) {
     problems.push(
       `notifications needs the "${NOTIFICATIONS_SCOPE}" scope in apiScopes; the business owner approves it on the app's page`,

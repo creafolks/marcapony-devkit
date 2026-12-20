@@ -820,8 +820,17 @@ reads:
   `notifications` field) and hardware (`usb`, `serial`, `hid`, `bluetooth`,
   `midi`).
 - Each feature is allowed for the app's own address only. At most 12, each
-  once. Leaving the field out keeps the app's features as they are. Needs
-  manifest 2 or 3 and a platform release that is not live yet.
+  once; a reason has at most 200 characters per language, and a blank one
+  is left out. Needs manifest 2 or 3 and a platform release that is not live
+  yet.
+- The frame gets the features of the live version only: a version that
+  leaves the field out gets none.
+
+**Moving an existing portal app.** Until this release every portal app got
+the camera from the portal. The version that is live when the release comes
+keeps it, but the next one you deploy gets only what its `browserFeatures`
+names. A portal app that uses the camera (a QR scanner, say) adds `"camera"`
+before its next deploy; it is granted again without a new approval.
 
 The deploy prints a waiting feature as `browser feature camera ("…")` under
 "Waiting for the owner's approval".
@@ -850,7 +859,8 @@ switch the customer has in the portal's settings:
 ```
 
 - 1 to 10 categories. `id` is 2 to 32 of `a-z`, `0-9` and `_`, starting with a
-  letter, and is what the server sends with. `label.tr` is required.
+  letter, and is what the server sends with. `label.tr` is required; each
+  label has at most 60 characters.
 - `kind` is `transactional`: about something the customer did or has with the
   business (a reward, a booking, an order). Marketing notifications are
   refused.
@@ -859,7 +869,8 @@ switch the customer has in the portal's settings:
   within two hours.
 - The app needs `"dataAccess": "customer"` and the `notifications:send` scope
   in `apiScopes`, which the business owner approves on the app's page. The CLI
-  refuses the block before the build when either is missing.
+  refuses the block before the build when either is missing, and the scope
+  alone on an app without customer data access.
 - In the browser, ask the customer with `host.requestNotifications({ category })`
   from `marcapony-sdk/host`: the portal shows its own card and the browser's
   prompt.

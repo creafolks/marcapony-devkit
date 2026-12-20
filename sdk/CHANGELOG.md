@@ -52,6 +52,20 @@ minor release may contain breaking changes; each one is listed below.
   `--secondary-foreground`, `--accent`, `--accent-foreground`,
   `--destructive-foreground` and `--input` when the host sends them.
 - A locale such as `en-US` from a host is read as `en`.
+- The path rule refuses `//` anywhere, a query included: encode an address
+  carried in a query (`?next=https%3A%2F%2F...`).
+- `notifications.send` sends `idempotencyKey` in the body only, not as an
+  `Idempotency-Key` header, so a send refused while the scope waits, before
+  the customer has a portal account or after the day's quota can be tried
+  again with the same key.
+
+### Migration
+
+- A portal app's frame gets only the browser features its live version
+  declares in `browserFeatures` (see the CLI). Until this release every
+  portal app got the camera; the version live at the release keeps it, but
+  the next deploy without `"camera"` in `browserFeatures` loses it. Add
+  `"camera"` before that deploy; it is granted again without a new approval.
 
 The bridge version 2 calls need a platform release that is not live yet; until
 then the hosts answer as version 1. `notifications.send` needs a platform

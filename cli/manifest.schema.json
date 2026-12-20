@@ -117,7 +117,7 @@
       "type": "array",
       "maxItems": 12,
       "uniqueItems": true,
-      "description": "The browser features the app's frame may use in the customer portal and the dashboard, as names or { feature, reason }. fullscreen, clipboard-write, web-share and screen-wake-lock are given at deploy; camera, microphone, geolocation, display-capture, clipboard-read, payment, publickey-credentials-get and storage-access wait for the business owner's approval on the app's page, and the browser's own prompt then names the business's site. notifications cannot be given to a frame (use host.requestNotifications() and the notifications field), and hardware (usb, serial, hid, bluetooth, midi) is not offered. Leave the field out to keep the app's features. The platform checks the list.",
+      "description": "The browser features the app's frame may use in the customer portal and the dashboard, as names or { feature, reason }. fullscreen, clipboard-write, web-share and screen-wake-lock are given at deploy; camera, microphone, geolocation, display-capture, clipboard-read, payment, publickey-credentials-get and storage-access wait for the business owner's approval on the app's page, and the browser's own prompt then names the business's site. notifications cannot be given to a frame (use host.requestNotifications() and the notifications field), and hardware (usb, serial, hid, bluetooth, midi) is not offered. A version that leaves the field out gets no browser features, the camera included: a portal app that uses the camera today declares \"camera\" (granted again without a new approval). The platform checks the list.",
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/browserFeature" },
@@ -132,8 +132,8 @@
                 "additionalProperties": false,
                 "description": "Why the app needs it, in the app's own words. Shown to the owner when approving it and on the Hub install sheet.",
                 "properties": {
-                  "tr": { "type": "string", "minLength": 1 },
-                  "en": { "type": "string", "minLength": 1 }
+                  "tr": { "type": "string", "maxLength": 200 },
+                  "en": { "type": "string", "maxLength": 200 }
                 }
               }
             }
@@ -167,8 +167,8 @@
                 "additionalProperties": false,
                 "description": "The name the customer sees next to the switch in the portal.",
                 "properties": {
-                  "tr": { "type": "string", "minLength": 1 },
-                  "en": { "type": "string", "minLength": 1 }
+                  "tr": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "en": { "type": "string", "minLength": 1, "maxLength": 60 }
                 }
               },
               "kind": {
