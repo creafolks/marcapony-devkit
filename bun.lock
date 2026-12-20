@@ -28,7 +28,7 @@
     },
     "create-app": {
       "name": "create-marcapony-app",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "bin": {
         "create-marcapony-app": "dist/index.js",
       },

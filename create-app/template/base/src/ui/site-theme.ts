@@ -3,7 +3,8 @@ import { api } from './api'
 
 /**
  * Follow the business's website theme when the app is NOT inside the customer
- * portal (inside it, portal-theme.ts applies the portal's theme instead).
+ * portal (inside it, connectHost().applyTheme() in main.tsx applies the
+ * portal's theme instead).
  *
  * The server reads the theme with the app key (`/api/site-theme`, which needs
  * the `site:read` scope) and this writes it onto the same CSS variables
@@ -25,7 +26,7 @@ const COLORS: ReadonlyArray<readonly [keyof SiteTheme['light'], string]> = [
   ['ring', '--ring'],
 ]
 
-const RGB = /^rgb\(\d{1,3} \d{1,3} \d{1,3}\)$/
+const RGB = /^rgb\((\d{1,3} \d{1,3} \d{1,3})\)$/
 const RADIUS = /^\d+(\.\d+)?(rem|px|em)$/
 const FAMILY = /^[\w\s-]{1,80}$/
 const GOOGLE_FONTS = 'https://fonts.googleapis.com/css2?'
@@ -40,8 +41,10 @@ export function applySiteTheme(
   const palette = (dark ? theme.dark : null) ?? theme.light
 
   for (const [key, variable] of COLORS) {
+    // styles.css reads `r g b` triplets, the form the portal's theme uses too.
     const value = palette[key]
-    if (typeof value === 'string' && RGB.test(value)) root.style.setProperty(variable, value)
+    const triplet = value ? RGB.exec(value)?.[1] : undefined
+    if (triplet) root.style.setProperty(variable, triplet)
   }
   if (theme.radius && RADIUS.test(theme.radius)) root.style.setProperty('--radius', theme.radius)
 

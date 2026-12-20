@@ -38,8 +38,8 @@ dashboard cannot see them through this app either.
   uses `base: '/'` and the interface calls `/api/...` with a leading slash.
 - Styles come from `marcapony-sdk/ui.css` (`mp-page`, `mp-title`, `mp-list`,
   `mp-notice`, `mp-empty` and the rest) and from theme variables in
-  `src/ui/styles.css`. `src/ui/portal-theme.ts` and `src/ui/site-theme.ts` come
-  from the shared base and are not used here: delete them if you like.
+  `src/ui/styles.css`. `src/ui/site-theme.ts` comes from the shared base and
+  is not used here: delete it if you like.
 - When the dashboard asks for a confirmation, a toast, a record page or a
   message for Marco, use `host.confirm`, `host.toast`, `host.open` and
   `host.askMarco`.

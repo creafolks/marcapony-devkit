@@ -23,7 +23,10 @@ Create the app under **My Apps** with:
 On the site, the app takes the website's colours, radius and font:
 `src/ui/site-theme.ts` reads `/api/site-theme` and writes them onto the CSS
 variables `src/ui/styles.css` uses. Inside the customer portal the portal's
-own theme (`src/ui/portal-theme.ts`) applies instead.
+own theme applies instead: `src/ui/main.tsx` calls `connectHost()` from
+`marcapony-sdk/host`, whose `applyTheme()` writes the portal's colours, radius
+and font, and whose `trackLocation()` keeps the portal's address on the app's
+current page.
 
 The interface calls its own routes with relative paths (`api/products`, not
 `/api/products`), and `vite.config.ts` sets `base: './'`. The app is served on

@@ -227,6 +227,18 @@ describe('the portal templates', () => {
     expect(read('shop').placement).toBe('public')
   })
 
+  it('follow the portal through connectHost, with no hand-written bridge', () => {
+    const main = readFileSync(join(ROOT, 'base', 'src/ui/main.tsx'), 'utf8')
+    expect(main).toContain("import { connectHost } from 'marcapony-sdk/host'")
+    for (const call of ['host.applyTheme()', 'host.trackLocation()', 'host.onGo(']) {
+      expect(main).toContain(call)
+    }
+    expect(existsSync(join(ROOT, 'base', 'src/ui/portal-theme.ts'))).toBe(false)
+    expect(readFileSync(join(ROOT, 'base', 'src/ui/styles.css'), 'utf8')).toContain(
+      'rgb(var(--background))',
+    )
+  })
+
   it('include a public one with portal accounts on a runtime with the sign-in routes', () => {
     const game = JSON.parse(
       readFileSync(join(ROOT, 'game', 'marcapony.json'), 'utf8'),
