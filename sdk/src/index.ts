@@ -19,6 +19,7 @@ export type {
 } from './resources/catalog.js'
 export type { CustomersResource } from './resources/customers.js'
 export type { EventsResource } from './resources/events.js'
+export type { NotificationsResource } from './resources/notifications.js'
 export type { LibraryItemsResource } from './resources/library-items.js'
 export type { FormSubmissionsResource } from './resources/form-submissions.js'
 export type { MediaResource } from './resources/media.js'
