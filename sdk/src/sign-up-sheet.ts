@@ -13,6 +13,7 @@
 import {
   auth as defaultAuth,
   type BrowserAuth,
+  RateLimitedError,
   SignUpError,
   type SignUpField,
   type UsernameAvailability,
@@ -516,6 +517,9 @@ export function signUpSheet(options: SignUpSheetOptions): Promise<SignUpSheetRes
   const timers = new Map<Row, ReturnType<typeof setTimeout>>()
   const latest = new Map<Row, number>()
   let checks = 0
+  // After a 429 no availability check is sent until this time; the platform
+  // checks the name again on submit anyway.
+  let pausedUntil = 0
 
   function scheduleAvailability(row: Row) {
     const timer = timers.get(row)
@@ -527,9 +531,11 @@ export function signUpSheet(options: SignUpSheetOptions): Promise<SignUpSheetRes
     // field or submitting shows why.
     setMessage(row, '', false)
     if (!local.ok) return
+    const wait = Math.max(delay, pausedUntil - Date.now())
     timers.set(
       row,
       setTimeout(() => {
+        if (latest.get(row) !== ticket || closed) return
         setMessage(row, messages.usernameChecking, false)
         client
           .usernameAvailable(local.value)
@@ -539,10 +545,16 @@ export function signUpSheet(options: SignUpSheetOptions): Promise<SignUpSheetRes
             else
               setMessage(row, describeProblem(answer.reason ?? 'taken', row.field, messages), true)
           })
-          .catch(() => {
-            if (latest.get(row) === ticket && !closed) setMessage(row, '', false)
+          .catch((err: unknown) => {
+            if (latest.get(row) !== ticket || closed) return
+            setMessage(row, '', false)
+            if (err instanceof RateLimitedError) {
+              pausedUntil = Date.now() + err.retryAfterSeconds * 1000
+              // Check the name once the wait is over, unless the visitor typed again.
+              scheduleAvailability(row)
+            }
           })
-      }, delay),
+      }, wait),
     )
   }
 

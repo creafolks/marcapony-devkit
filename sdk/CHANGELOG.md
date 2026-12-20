@@ -21,7 +21,9 @@ minor release may contain breaking changes; each one is listed below.
   in. Throws `SignUpError` (a `BrowserAuthError`) with `code`
   `invalid_field`, `username_taken` or `pending_expired`.
 - `auth.usernameAvailable(name)` and `auth.changeUsername(name)`. Type
-  `UsernameAvailability`.
+  `UsernameAvailability`. `usernameAvailable` throws `RateLimitedError`
+  (`retryAfterSeconds`) on a 429; the sheet waits that long before checking
+  again. `changeUsername` throws `BrowserAuthError` (401) without a session.
 - `signUpSheet(options)` in `marcapony-sdk/browser`: the sign-up fields in an
   accessible dialog (a bottom sheet on narrow screens), styled with
   `--mp-sheet-*` CSS variables. Types `SignUpSheetOptions`,

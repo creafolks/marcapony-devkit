@@ -185,6 +185,20 @@ export class BrowserAuthError extends Error {
 }
 
 /**
+ * Too many requests (429 `rate_limited`), from `usernameAvailable()`. Wait
+ * `retryAfterSeconds` before asking again.
+ */
+export class RateLimitedError extends BrowserAuthError {
+  readonly retryAfterSeconds: number
+
+  constructor(retryAfterSeconds: number) {
+    super(429, `Too many requests; try again in ${retryAfterSeconds} seconds`)
+    this.name = 'RateLimitedError'
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+/**
  * A refused sign-up or username change. `code` is `invalid_field` (see
  * `field` and `reason`), `username_taken`, or `pending_expired` (the
  * ten minutes after the code ran out: start again with a new code).
@@ -235,13 +249,15 @@ export interface BrowserAuth {
   completeSignUp: (fields: Record<string, string>) => Promise<{ signedIn: true }>
   /**
    * Whether a username can be taken on this account. A name that breaks the
-   * rule (`validateUsername()`) is answered without a request.
+   * rule (`validateUsername()`) is answered without a request. Throws
+   * `RateLimitedError` when asked too often.
    */
   usernameAvailable: (username: string) => Promise<UsernameAvailability>
   /**
    * Changes the signed-in visitor's username; the old one is free again at
    * once. Resolves to the name as stored. Throws `SignUpError`
-   * (`invalid_field` or `username_taken`).
+   * (`invalid_field` or `username_taken`), or `BrowserAuthError` with status
+   * 401 when nobody is signed in.
    */
   changeUsername: (username: string) => Promise<{ username: string }>
   /** Who is signed in. For display only: the server decides with `identity()`. */
@@ -486,6 +502,10 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         'GET',
         `username-available?${new URLSearchParams({ u: check.value }).toString()}`,
       )
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('Retry-After'))
+        throw new RateLimitedError(Number.isFinite(seconds) && seconds > 0 ? seconds : 60)
+      }
       if (!response.ok) refuse(response, 'username-available')
       const body = (await response.json()) as { available?: unknown; reason?: unknown }
       if (body.available === true) return { available: true }

@@ -5,6 +5,7 @@ import {
   type BrowserAuth,
   BrowserAuthError,
   checkSignUpField,
+  RateLimitedError,
   createBrowserAuth,
   type SignUpField,
   SignUpError,
@@ -255,6 +256,27 @@ describe('sign-up through the browser helpers', () => {
     expect(await free.auth.usernameAvailable('ada')).toEqual({ available: true })
   })
 
+  it('says how long to wait when asked too often', async () => {
+    const limited = stub(
+      () =>
+        new Response(JSON.stringify({ error: 'rate_limited' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
+        }),
+    )
+    const err = await failure(limited.auth.usernameAvailable('ada'))
+    expect(err).toBeInstanceOf(RateLimitedError)
+    expect(err).toMatchObject({ status: 429, retryAfterSeconds: 60 })
+  })
+
+  it('refuses a username change without a session', async () => {
+    const out = stub(() => json({ error: 'not_signed_in' }, 401))
+    const err = await failure(out.auth.changeUsername('ada'))
+    expect(err).toBeInstanceOf(BrowserAuthError)
+    expect(err).not.toBeInstanceOf(SignUpError)
+    expect((err as BrowserAuthError).status).toBe(401)
+  })
+
   it('changes the username', async () => {
     const { calls, auth } = stub(() => json({ username: 'Ada' }))
     expect(await auth.changeUsername('Ada')).toEqual({ username: 'Ada' })
@@ -466,6 +488,28 @@ describe('signUpSheet', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(document.getElementById(input.getAttribute('aria-describedby')!)!.textContent).toBe(
       'Bu kullanıcı adı alınmış.',
+    )
+  })
+
+  it('waits after a rate limit, then checks the name again', async () => {
+    const { window, document } = page()
+    const asked: string[] = []
+    const { auth } = fakeAuth({
+      usernameAvailable: async (name: string) => {
+        asked.push(name)
+        if (asked.length === 1) throw new RateLimitedError(0.03)
+        return { available: true }
+      },
+    })
+    void signUpSheet({ fields: FIELDS, auth, document, availabilityDelayMs: 5 })
+    const input = document.querySelector('input')!
+    type(window, input, 'ada')
+    await tick(15)
+    expect(asked).toEqual(['ada'])
+    await tick(60)
+    expect(asked).toEqual(['ada', 'ada'])
+    expect(document.getElementById(input.getAttribute('aria-describedby')!)!.textContent).toBe(
+      'Bu kullanıcı adı boşta.',
     )
   })
 
