@@ -365,6 +365,11 @@ if (result.needsProfile) {
 }
 ```
 
+A visitor who opens the e-mail link instead of typing the code comes back to
+the app with the sign-up still waiting: `auth.me()` answers
+`{ signedIn: false, needsProfile: true }`. Open the sheet with
+`(await auth.options()).signUpForm.fields` then.
+
 `signUpSheet()` draws the fields in a dialog over the page (a bottom sheet on
 narrow screens), with labels, keyboard focus kept inside, Esc to close and
 errors read out with their field. It checks the values as the platform does,

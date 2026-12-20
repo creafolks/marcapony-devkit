@@ -121,7 +121,13 @@ export interface SignOutResult {
  * platforms still sent them).
  */
 export type SignedInState =
-  | { signedIn: false }
+  | { signedIn: false; needsProfile?: false }
+  /**
+   * Not signed in yet: the e-mail link proved a new address and the sign-up
+   * waits for its fields. Ask for `options().signUpForm.fields`
+   * (`signUpSheet()`) and call `completeSignUp()`.
+   */
+  | { signedIn: false; needsProfile: true }
   | {
       signedIn: true
       access: true
@@ -134,8 +140,7 @@ export type SignedInState =
 
 /**
  * The visitor's language, such as `tr` or `en`, for the labels of the
- * sign-up fields. Without it the browser's `Accept-Language` decides for
- * `options()`, and the portal's own language for `verifyCode()`.
+ * sign-up fields. Without it the browser's `Accept-Language` decides.
  */
 export interface LocaleOptions {
   locale?: string
@@ -508,8 +513,13 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
         name?: unknown
         username?: unknown
         access?: unknown
+        needsProfile?: unknown
       }
-      if (body.signedIn !== true) return { signedIn: false }
+      if (body.signedIn !== true) {
+        return body.needsProfile === true
+          ? { signedIn: false, needsProfile: true }
+          : { signedIn: false }
+      }
       const name = typeof body.name === 'string' ? body.name : null
       // A visitor without access is still signed in (the app offers sign-out),
       // but the platform leaves out who they are.

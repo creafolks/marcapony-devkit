@@ -172,7 +172,14 @@ export function App() {
       }
     } else {
       try {
-        const state = await auth.me()
+        let state = await auth.me()
+        if (!state.signedIn && state.needsProfile) {
+          // The e-mail link proved a new address; the sign-up still needs its
+          // fields (a username, say). Ask for them over the game.
+          const form = (await auth.options()).signUpForm
+          const done = await signUpSheet({ fields: form?.fields ?? [], auth })
+          state = done.signedIn ? await auth.me() : { signedIn: false }
+        }
         setWho(state)
         if (!state.signedIn) setOffer(await auth.options())
       } catch {

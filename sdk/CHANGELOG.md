@@ -28,8 +28,12 @@ minor release may contain breaking changes; each one is listed below.
   `SignUpSheetResult`, `SignUpSheetMessages`.
 - `validateUsername()`, `foldUsername()`, `checkSignUpField()`, `RESERVED_USERNAMES`,
   `USERNAME_MIN_LENGTH`, `USERNAME_MAX_LENGTH`.
-- `Identity.username` on the server and `username` in the signed-in state of
-  `auth.me()`: the customer's username, or null.
+- `Identity.username` on the server, `username` in the signed-in state of
+  `auth.me()` and `MeProfile.username` (`me.profile.get()`): the customer's
+  username, or null.
+- `auth.me()` answers `{ signedIn: false, needsProfile: true }` while a
+  sign-up proven by the e-mail link waits for its fields: ask for
+  `options().signUpForm.fields` and call `completeSignUp()`.
 
 ### Changed
 

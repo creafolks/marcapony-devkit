@@ -267,6 +267,11 @@ describe('sign-up through the browser helpers', () => {
     })
   })
 
+  it('says when a sign-up from the e-mail link waits for its fields', async () => {
+    const { auth } = stub(() => json({ signedIn: false, needsProfile: true }))
+    expect(await auth.me()).toEqual({ signedIn: false, needsProfile: true })
+  })
+
   it('reads the username of who is signed in', async () => {
     const { auth } = stub(() =>
       json({ signedIn: true, email: 'a@b.co', name: null, username: 'ada' }),

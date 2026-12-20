@@ -48,6 +48,8 @@ export interface MeProfile {
   id: string
   name: string
   email: string
+  /** The customer's portal username, or null when they have none. */
+  username: string | null
   phone: string | null
   address: string | null
   createdAt: string
