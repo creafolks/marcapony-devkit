@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { Window } from 'happy-dom'
 import {
+  foldUsername,
   type BrowserAuth,
   BrowserAuthError,
   checkSignUpField,
@@ -72,10 +73,27 @@ describe('validateUsername', () => {
     expect(validateUsername('_ada_').ok).toBe(true)
   })
 
-  it('refuses the reserved names in any case', () => {
-    for (const name of ['admin', 'ADMIN', 'Destek', 'yonetici', 'root', 'marcapony']) {
+  it('refuses the reserved names whatever the case, accents or separators', () => {
+    for (const name of [
+      'admin',
+      'ADMIN',
+      'ADMİN',
+      'ad.min',
+      'Destek',
+      'yonetici',
+      'Yönetici',
+      'root',
+      'marca_pony',
+    ]) {
       expect(validateUsername(name)).toEqual({ ok: false, reason: 'reserved' })
     }
+  })
+})
+
+describe('foldUsername', () => {
+  it('folds case, Turkish letters and separators', () => {
+    expect(foldUsername('Şükrü_Öz')).toBe('sukruoz')
+    expect(foldUsername('ad.mi-n')).toBe('admin')
   })
 })
 

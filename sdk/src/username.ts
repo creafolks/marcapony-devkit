@@ -13,7 +13,10 @@ export type UsernameCheck = { ok: true; value: string } | { ok: false; reason: U
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 24
 
-/** Names no account can take. The platform also refuses the business's own name. */
+/**
+ * Names no account can take, compared after `foldUsername()`. The platform
+ * also refuses the business's own name.
+ */
 export const RESERVED_USERNAMES: readonly string[] = [
   'admin',
   'administrator',
@@ -25,6 +28,30 @@ export const RESERVED_USERNAMES: readonly string[] = [
   'system',
   'root',
 ]
+
+const TURKISH_FOLD: Record<string, string> = {
+  ç: 'c',
+  ğ: 'g',
+  ı: 'i',
+  ö: 'o',
+  ş: 's',
+  ü: 'u',
+}
+
+/**
+ * The loose form the reserved check compares: lower case, accents and the
+ * separators `_ . -` removed, Turkish letters folded, so `Yönetici`, `ADMİN`
+ * and `ad.min` all meet the list.
+ */
+export function foldUsername(value: string): string {
+  return value
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[çğıöşü]/g, (letter) => TURKISH_FOLD[letter] ?? letter)
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+}
 
 // Letters of any script, decimal digits, `_`, `.` and `-`.
 const ALLOWED = /^[\p{L}\p{Nd}_.-]+$/u
@@ -42,6 +69,6 @@ export function validateUsername(input: string): UsernameCheck {
     return { ok: false, reason: 'length' }
   }
   if (!ALLOWED.test(value) || EDGE.test(value)) return { ok: false, reason: 'characters' }
-  if (RESERVED_USERNAMES.includes(value.toLowerCase())) return { ok: false, reason: 'reserved' }
+  if (RESERVED_USERNAMES.includes(foldUsername(value))) return { ok: false, reason: 'reserved' }
   return { ok: true, value }
 }

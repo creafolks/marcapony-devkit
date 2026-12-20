@@ -24,7 +24,7 @@ minor release may contain breaking changes; each one is listed below.
   accessible dialog (a bottom sheet on narrow screens), styled with
   `--mp-sheet-*` CSS variables. Types `SignUpSheetOptions`,
   `SignUpSheetResult`, `SignUpSheetMessages`.
-- `validateUsername()`, `checkSignUpField()`, `RESERVED_USERNAMES`,
+- `validateUsername()`, `foldUsername()`, `checkSignUpField()`, `RESERVED_USERNAMES`,
   `USERNAME_MIN_LENGTH`, `USERNAME_MAX_LENGTH`.
 - `Identity.username` on the server and `username` in the signed-in state of
   `auth.me()`: the customer's username, or null.
@@ -34,6 +34,11 @@ minor release may contain breaking changes; each one is listed below.
 - `SignInOptions` has `signUpForm` and the signed-in `SignedInState` has
   `username`. A hand-written value of either type must set them now (`null`
   is fine).
+- Upgrade and handle `needsProfile` before the business turns on a sign-up
+  profile that asks for fields (a username, say). Until then a correct code
+  for a new address reads as a wrong one: 0.28 and earlier answer
+  `{ signedIn: false }` for it, and on 0.29 code that only reads `signedIn`
+  does the same.
 
 These need a platform release that is not live yet.
 

@@ -249,6 +249,7 @@ export interface BrowserAuth {
 }
 
 export {
+  foldUsername,
   RESERVED_USERNAMES,
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
