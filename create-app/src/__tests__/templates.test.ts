@@ -233,7 +233,7 @@ describe('the portal templates', () => {
     ) as TemplateConfig
     expect(game).toMatchObject({
       placement: 'public',
-      accounts: 'portal',
+      accounts: 'customers',
       dataAccess: 'customer',
       runtime: '2026-12',
     })

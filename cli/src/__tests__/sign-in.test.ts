@@ -42,7 +42,8 @@ describe('signInProblems', () => {
   })
 
   it('refuses the fields on a public app without portal accounts', () => {
-    const needs = 'needs "accounts": "customers", so visitors can sign in with the portal\'s accounts'
+    const needs =
+      'needs "accounts": "customers", so visitors can sign in with the portal\'s accounts'
     expect(signInProblems({ manifest: 2, placement: 'public', signIn: 'optional' })).toEqual([
       `signIn ${needs}`,
     ])
