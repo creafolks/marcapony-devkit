@@ -161,8 +161,10 @@ export interface SendCodeOptions {
   locale?: string
   /**
    * Where the e-mailed link brings the visitor back to: a path inside this
-   * app that starts with one `/` (relative to `base`), a hash route included.
-   * Defaults to the page they are on. Throws `TypeError` for anything else.
+   * app that starts with one `/` (relative to `base`), a hash route included,
+   * at most 2000 characters, with no backslash, control character or `.`/`..`
+   * segment before the query or hash. Defaults to the page they are on (`/`
+   * when that is too long). Throws `TypeError` for anything else.
    */
   returnTo?: string
 }
@@ -414,6 +416,27 @@ function isReturnPath(value: string): boolean {
   return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
 }
 
+const LINK_RETURN_MAX = 2000
+/** A `.` or `..` segment, plain or percent-encoded, which the browser resolves away. */
+const DOT_SEGMENT = /(^|\/)(\.|%2e){1,2}(\/|$)/i
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+/** What the platform keeps as the e-mailed link's return path; it drops anything else. */
+function isLinkReturnPath(value: string): boolean {
+  if (!isReturnPath(value) || value.length > LINK_RETURN_MAX || hasControlCharacter(value)) {
+    return false
+  }
+  const pathEnd = value.search(/[?#]/)
+  return !DOT_SEGMENT.test(pathEnd === -1 ? value : value.slice(0, pathEnd))
+}
+
 /**
  * The page the visitor is on, as a path inside the app (without `base`), with
  * its hash when asked for (an e-mailed link lands on the hash route too).
@@ -500,9 +523,14 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     },
 
     sendCode: async (email, options) => {
-      const returnTo = options?.returnTo ?? currentPath(resolveBase(), { hash: true })
-      if (!isReturnPath(returnTo)) {
-        throw new TypeError('returnTo must be a path on this app that starts with one "/"')
+      let returnTo = options?.returnTo
+      if (returnTo === undefined) {
+        const here = currentPath(resolveBase(), { hash: true })
+        returnTo = isLinkReturnPath(here) ? here : '/'
+      } else if (!isLinkReturnPath(returnTo)) {
+        throw new TypeError(
+          'returnTo must be a path on this app that starts with one "/", without dot segments, at most 2000 characters',
+        )
       }
       const response = await call('POST', 'email-code/send', {
         email,
@@ -660,6 +688,7 @@ function waitForSignIn(
       if (done) return
       done = true
       if (timer !== undefined) clearTimeout(timer)
+      clearTimeout(deadlineTimer)
       signal?.removeEventListener('abort', onAbort)
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisible)
@@ -667,6 +696,11 @@ function waitForSignIn(
       settle()
     }
     const onAbort = () => finish(() => reject(signal?.reason))
+    // Holds even when a check hangs (a stalled connection has no timeout).
+    const deadlineTimer = setTimeout(
+      () => finish(() => resolve({ signedIn: false })),
+      Math.max(0, deadline - Date.now()),
+    )
     const check = async () => {
       if (done || checking) return
       checking = true

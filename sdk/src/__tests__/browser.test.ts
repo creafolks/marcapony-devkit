@@ -87,7 +87,15 @@ describe('browser auth', () => {
       email: 'a@b.co',
       returnTo: '/#/case/7',
     })
-    for (const returnTo of ['case/7', '//evil.example/', '/\\evil.example/']) {
+    for (const returnTo of [
+      'case/7',
+      '//evil.example/',
+      '/\\evil.example/',
+      '/a/../b',
+      '/%2e%2e/b',
+      '/a\nb',
+      `/${'a'.repeat(2000)}`,
+    ]) {
       await expect(a.sendCode('a@b.co', { returnTo })).rejects.toThrow(TypeError)
     }
     expect(calls).toHaveLength(1)
@@ -104,6 +112,12 @@ describe('browser auth', () => {
       await a.sendCode('a@b.co')
       expect(calls[0]!.url).toBe('/_apps/star-game/_marcapony/auth/email-code/send')
       expect(JSON.parse(String(calls[0]!.init.body)).returnTo).toBe('/play?x=1#/case/7')
+      Object.defineProperty(globalThis, 'location', {
+        configurable: true,
+        value: { pathname: '/play', search: `?q=${'a'.repeat(2000)}`, hash: '' },
+      })
+      await a.sendCode('a@b.co')
+      expect(JSON.parse(String(calls[1]!.init.body)).returnTo).toBe('/')
     } finally {
       if (saved) Object.defineProperty(globalThis, 'location', saved)
       else delete (globalThis as { location?: unknown }).location
@@ -140,6 +154,12 @@ describe('browser auth', () => {
   it('gives up after the timeout, and rejects when aborted', async () => {
     const { auth: a } = stub(() => json({ signedIn: false }))
     expect(await a.waitForSignIn({ intervalMs: 500, timeoutMs: 600 })).toEqual({
+      signedIn: false,
+    })
+    const hung = createBrowserAuth({
+      fetch: (() => new Promise<Response>(() => {})) as unknown as typeof globalThis.fetch,
+    })
+    expect(await hung.waitForSignIn({ intervalMs: 500, timeoutMs: 700 })).toEqual({
       signedIn: false,
     })
     const controller = new AbortController()

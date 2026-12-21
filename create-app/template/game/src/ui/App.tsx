@@ -51,11 +51,10 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
     auth
       .waitForSignIn({ signal: controller.signal })
       .then((state) => {
+        // The link is used either way: a dismissed sign-up sheet starts over.
+        setSent(false)
         if (state.signedIn || ('needsProfile' in state && state.needsProfile)) signedIn.current()
-        else {
-          setSent(false)
-          setError('That took too long. Ask for a new link.')
-        }
+        else setError('That took too long. Ask for a new link.')
       })
       .catch(() => {
         // Stopped: the player asked for another address or left the screen.
