@@ -261,6 +261,7 @@ describe('browser auth', () => {
     )
     expect(await elsewhere.auth.options()).toEqual({
       emailCode: true,
+      emailDelivery: 'both',
       signUp: 'hosted',
       google: false,
       signUpUrl: 'https://accounts.example.com/register',
@@ -269,6 +270,7 @@ describe('browser auth', () => {
     const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
     expect(await unsafe.auth.options()).toEqual({
       emailCode: false,
+      emailDelivery: 'both',
       signUp: 'hosted',
       google: false,
       signUpForm: null,

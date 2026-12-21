@@ -149,7 +149,9 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
         >
           <p className="muted">
             If {email.trim()} can sign in, a code is on its way.
-            {offer.emailDelivery === 'both' ? ' The e-mail also has a link that signs you in.' : null}
+            {offer.emailDelivery === 'both'
+              ? ' The e-mail also has a link that signs you in.'
+              : null}
             {offer.signUp === 'app' ? ' New here? The code creates your account.' : null}
           </p>
           <label>
