@@ -27,6 +27,7 @@ describe('browser auth', () => {
     const { calls, auth: a } = stub(() => json({ emailCode: true, signUp: 'hosted', google: true }))
     expect(await a.options()).toEqual({
       emailCode: true,
+      emailDelivery: 'both',
       signUp: 'hosted',
       google: true,
       signUpForm: null,
@@ -41,6 +42,7 @@ describe('browser auth', () => {
     const { auth: a } = stub(() => json({ signUp: 'later' }))
     expect(await a.options()).toEqual({
       emailCode: false,
+      emailDelivery: 'both',
       signUp: 'closed',
       google: false,
       signUpForm: null,
@@ -57,8 +59,116 @@ describe('browser auth', () => {
     expect((calls[0]!.init.headers as Record<string, string>)['Content-Type']).toBe(
       'application/json',
     )
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ email: 'a@b.co', locale: 'tr' })
-    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ email: 'a@b.co' })
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+      email: 'a@b.co',
+      locale: 'tr',
+      returnTo: '/',
+    })
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ email: 'a@b.co', returnTo: '/' })
+  })
+
+  it('reads what the sign-in e-mail carries, and an unknown answer as both', async () => {
+    for (const [given, read] of [
+      ['code', 'code'],
+      ['link', 'link'],
+      ['both', 'both'],
+      ['sms', 'both'],
+      [undefined, 'both'],
+    ] as const) {
+      const { auth: a } = stub(() => json({ emailCode: true, emailDelivery: given, signUp: 'app' }))
+      expect((await a.options()).emailDelivery).toBe(read)
+    }
+  })
+
+  it('sends where the e-mailed link brings the visitor back to', async () => {
+    const { calls, auth: a } = stub(() => new Response(null, { status: 204 }))
+    await a.sendCode('a@b.co', { returnTo: '/#/case/7' })
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+      email: 'a@b.co',
+      returnTo: '/#/case/7',
+    })
+    for (const returnTo of [
+      'case/7',
+      '//evil.example/',
+      '/\\evil.example/',
+      '/a/../b',
+      '/%2e%2e/b',
+      '/a\nb',
+      `/${'a'.repeat(2000)}`,
+    ]) {
+      await expect(a.sendCode('a@b.co', { returnTo })).rejects.toThrow(TypeError)
+    }
+    expect(calls).toHaveLength(1)
+  })
+
+  it('sends the page the visitor is on, with its hash, under a base', async () => {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'location')
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: { pathname: '/_apps/star-game/play', search: '?x=1', hash: '#/case/7' },
+    })
+    try {
+      const { calls, auth: a } = stub(() => new Response(null, { status: 204 }))
+      await a.sendCode('a@b.co')
+      expect(calls[0]!.url).toBe('/_apps/star-game/_marcapony/auth/email-code/send')
+      expect(JSON.parse(String(calls[0]!.init.body)).returnTo).toBe('/play?x=1#/case/7')
+      Object.defineProperty(globalThis, 'location', {
+        configurable: true,
+        value: { pathname: '/play', search: `?q=${'a'.repeat(2000)}`, hash: '' },
+      })
+      await a.sendCode('a@b.co')
+      expect(JSON.parse(String(calls[1]!.init.body)).returnTo).toBe('/')
+    } finally {
+      if (saved) Object.defineProperty(globalThis, 'location', saved)
+      else delete (globalThis as { location?: unknown }).location
+    }
+  })
+
+  it('waits until the visitor is signed in', async () => {
+    let round = 0
+    const { calls, auth: a } = stub(() => {
+      round += 1
+      if (round === 1) return json({ signedIn: false })
+      if (round === 2) return new Response(null, { status: 503 })
+      return json({ signedIn: true, email: 'a@b.co', name: null })
+    })
+    expect(await a.waitForSignIn({ intervalMs: 500 })).toEqual({
+      signedIn: true,
+      access: true,
+      email: 'a@b.co',
+      name: null,
+      username: null,
+    })
+    expect(calls).toHaveLength(3)
+    expect(calls.every((c) => c.url === '/_marcapony/auth/me')).toBe(true)
+  })
+
+  it('stops waiting for a new address whose sign-up asks for more', async () => {
+    const { auth: a } = stub(() => json({ signedIn: false, needsProfile: true }))
+    expect(await a.waitForSignIn({ intervalMs: 500 })).toEqual({
+      signedIn: false,
+      needsProfile: true,
+    })
+  })
+
+  it('gives up after the timeout, and rejects when aborted', async () => {
+    const { auth: a } = stub(() => json({ signedIn: false }))
+    expect(await a.waitForSignIn({ intervalMs: 500, timeoutMs: 600 })).toEqual({
+      signedIn: false,
+    })
+    const hung = createBrowserAuth({
+      fetch: (() => new Promise<Response>(() => {})) as unknown as typeof globalThis.fetch,
+    })
+    expect(await hung.waitForSignIn({ intervalMs: 500, timeoutMs: 700 })).toEqual({
+      signedIn: false,
+    })
+    const controller = new AbortController()
+    const waiting = a.waitForSignIn({ signal: controller.signal })
+    controller.abort(new Error('closed'))
+    await expect(waiting).rejects.toThrow('closed')
+    const already = new AbortController()
+    already.abort(new Error('gone'))
+    await expect(a.waitForSignIn({ signal: already.signal })).rejects.toThrow('gone')
   })
 
   it('answers signedIn for a correct code and false for a refused one', async () => {
@@ -171,6 +281,7 @@ describe('browser auth', () => {
     )
     expect(await elsewhere.auth.options()).toEqual({
       emailCode: true,
+      emailDelivery: 'both',
       signUp: 'hosted',
       google: false,
       signUpUrl: 'https://accounts.example.com/register',
@@ -179,6 +290,7 @@ describe('browser auth', () => {
     const unsafe = stub(() => json({ signUp: 'hosted', signUpUrl: 'javascript:alert(1)' }))
     expect(await unsafe.auth.options()).toEqual({
       emailCode: false,
+      emailDelivery: 'both',
       signUp: 'hosted',
       google: false,
       signUpForm: null,
