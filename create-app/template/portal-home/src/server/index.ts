@@ -17,6 +17,11 @@ import {
  */
 const app = new Hono<{ Bindings: MarcaponyBindings }>()
 
+/** `YYYY-MM-DD HH:MM` on the business's clock, the one appointments are kept in. */
+function nowIn(timeZone: string): string {
+  return new Date().toLocaleString('sv-SE', { timeZone }).slice(0, 16)
+}
+
 /** A cancelled or finished appointment is not the next one. */
 const UPCOMING = new Set(['pending', 'approved'])
 
@@ -33,17 +38,16 @@ app.get('/api/home', async (c) => {
 
   // A home page has to open even when one of its parts cannot be read.
   try {
-    const page = await mp.forRequest(c.req.raw).me.reservations.list({ perPage: 50 })
-    const today = new Date().toISOString().slice(0, 10)
+    const [page, business] = await Promise.all([
+      mp.forRequest(c.req.raw).me.reservations.list({ perPage: 50 }),
+      mp.business.get(),
+    ])
+    const now = nowIn(business.timezone)
+    const startOf = (entry: { requestedDate: string; requestedTime: string }) =>
+      `${entry.requestedDate.slice(0, 10)} ${entry.requestedTime.slice(0, 5)}`
     const [next] = page.data
-      .filter(
-        (entry) => UPCOMING.has(String(entry.status)) && entry.requestedDate.slice(0, 10) >= today,
-      )
-      .sort((a, b) =>
-        `${a.requestedDate} ${a.requestedTime}`.localeCompare(
-          `${b.requestedDate} ${b.requestedTime}`,
-        ),
-      )
+      .filter((entry) => UPCOMING.has(String(entry.status)) && startOf(entry) >= now)
+      .sort((a, b) => startOf(a).localeCompare(startOf(b)))
     return c.json({
       ...base,
       next: next ? { id: next.id, date: next.requestedDate, time: next.requestedTime } : null,

@@ -17,6 +17,10 @@
   "apiScopes": [
     "site:read",
     {
+      "scope": "business:read",
+      "reason": "Reads the time zone the business keeps its appointments in."
+    },
+    {
       "scope": "reservations:read",
       "reason": "Shows the signed-in customer their next appointment."
     }

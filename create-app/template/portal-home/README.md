@@ -10,7 +10,7 @@ Create the app under **My Apps** with:
 
 - **Placement:** customer portal (`"placement": "portal"`)
 - **Data access:** customer (`"dataAccess": "customer"`)
-- **Scopes:** `site:read`, `reservations:read`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page.
+- **Scopes:** `site:read`, `business:read`, `reservations:read`, declared in `apiScopes` in `marcapony.json`, so there is nothing to choose: the first deploy requests them, and the owner approves the ones that need it on the app's page.
 - **Permissions** (declared in `marcapony.json`; choose who gets them):
   - `view-bookings`, "See my appointments": `reservations.own.read`
 
@@ -23,7 +23,7 @@ the portal's own home page.
 
 | Route           | What it does                                                        |
 | --------------- | ------------------------------------------------------------------- |
-| `GET /api/home` | The customer's name and their next appointment; 401 if nobody is signed in |
+| `GET /api/home` | The customer's username, or e-mail address without one, and their next appointment; 401 if nobody is signed in |
 
 The route answers without the appointment when it cannot be read, so the home
 page always opens. Keep that rule for the parts you add.
