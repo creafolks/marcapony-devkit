@@ -558,9 +558,11 @@ app.get('/api/summary', async (c) => {
 ```
 
 Every field is optional plain text: `title` (60 characters), `value` (40),
-`text` (160) and `path`, the page of the app that the card opens. Answer 204
-when there is nothing to show. The block is left out when the app takes longer
-than 3 seconds, fails, or answers something else or more than 8 KB.
+`text` (160) and `path`, the page of the app that the card opens. The card
+needs a `value` or a `text`: a `title` alone counts as nothing to show. A `path`
+that does not start with `/` is ignored. Answer 204 when there is nothing to
+show. The block is left out when the app takes longer than 3 seconds, fails, or
+answers something else or more than 8 KB.
 
 ### Automation templates
 
