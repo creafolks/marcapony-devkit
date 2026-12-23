@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/marcapony/manifest.schema.json",
+  "manifest": 2,
+  "build": "bun run build",
+  "server": "dist/server/index.js",
+  "public": {
+    "dir": "dist/client"
+  },
+  "routes": {
+    "server": ["/api/*"],
+    "notFound": "spa"
+  },
+  "runtime": "2026-10",
+  "ignore": ["coverage/", "*.log"],
+  "placement": "portal",
+  "dataAccess": "customer",
+  "apiScopes": [
+    "site:read",
+    {
+      "scope": "business:read",
+      "reason": "Reads the time zone the business keeps its appointments in."
+    },
+    {
+      "scope": "reservations:read",
+      "reason": "Shows the signed-in customer their next appointment."
+    }
+  ],
+  "permissions": [
+    {
+      "id": "view-bookings",
+      "label": "See my appointments",
+      "grants": ["reservations.own.read"]
+    }
+  ],
+  "portal": {
+    "title": "Home"
+  }
+}

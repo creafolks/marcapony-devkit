@@ -109,7 +109,7 @@ export interface DeploymentRequest {
     grants: string[]
     level?: 'staff' | 'manager'
   }>
-  portal?: { title?: string; icon?: string; sortOrder?: number }
+  portal?: { title?: string; icon?: string; sortOrder?: number; summaryPath?: string }
   /** `collections` of a version 1 marcapony.json; version 2 sends it inside `manifest`. */
   collections?: CollectionEntry[]
   assetsBinding?: string
