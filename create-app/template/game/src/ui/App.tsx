@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createBrowserAuth,
   type SignedInState,
@@ -19,6 +19,7 @@ const auth = createBrowserAuth({ base: mount })
 /** What a visitor gets under a site's address, where only the hosted sign-in page exists. */
 const HOSTED_ONLY: SignInOptions = {
   emailCode: false,
+  emailDelivery: 'both',
   signUp: 'hosted',
   google: false,
   signUpForm: null,
@@ -36,6 +37,30 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // With a link-only e-mail there is no code to type: wait until the player
+  // opens the link, in this tab or another one in the same browser.
+  const linkOnly = offer.emailDelivery === 'link'
+  // Kept in a ref: the parent re-renders every second during a round, and the
+  // wait must not restart each time.
+  const signedIn = useRef(onSignedIn)
+  signedIn.current = onSignedIn
+
+  useEffect(() => {
+    if (!sent || !linkOnly) return
+    const controller = new AbortController()
+    auth
+      .waitForSignIn({ signal: controller.signal })
+      .then((state) => {
+        // The link is used either way: a dismissed sign-up sheet starts over.
+        setSent(false)
+        if (state.signedIn || ('needsProfile' in state && state.needsProfile)) signedIn.current()
+        else setError('That took too long. Ask for a new link.')
+      })
+      .catch(() => {
+        // Stopped: the player asked for another address or left the screen.
+      })
+    return () => controller.abort()
+  }, [sent, linkOnly])
 
   async function send() {
     setBusy(true)
@@ -96,11 +121,25 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
             />
           </label>
           <button type="submit" disabled={busy || !email.trim()}>
-            Send me a code
+            {linkOnly ? 'Send me a link' : 'Send me a code'}
           </button>
         </form>
       ) : null}
-      {offer.emailCode && sent ? (
+      {offer.emailCode && sent && linkOnly ? (
+        <div>
+          <p className="muted">
+            If {email.trim()} can sign in, a link is on its way. Open it in this browser and the
+            game carries on here, signed in.
+            {offer.signUp === 'app' ? ' New here? The link creates your account.' : null}
+          </p>
+          <p className="actions">
+            <button type="button" onClick={() => setSent(false)}>
+              Use another address
+            </button>
+          </p>
+        </div>
+      ) : null}
+      {offer.emailCode && sent && !linkOnly ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -108,8 +147,10 @@ function SignIn({ offer, onSignedIn }: { offer: SignInOptions; onSignedIn: () =>
           }}
         >
           <p className="muted">
-            If {email.trim()} can sign in, a code is on its way. The e-mail also has a link that
-            signs you in.
+            If {email.trim()} can sign in, a code is on its way.
+            {offer.emailDelivery === 'both'
+              ? ' The e-mail also has a link that signs you in.'
+              : null}
             {offer.signUp === 'app' ? ' New here? The code creates your account.' : null}
           </p>
           <label>

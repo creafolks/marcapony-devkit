@@ -4,7 +4,7 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
-## [0.30.0] - 2026-12-20
+## [0.31.0] - 2026-12-23
 
 ### Added
 
@@ -70,6 +70,38 @@ minor release may contain breaking changes; each one is listed below.
 The bridge version 2 calls need a platform release that is not live yet; until
 then the hosts answer as version 1. `notifications.send` needs a platform
 release that is not live yet.
+
+## [0.30.1] - 2026-12-23
+
+### Changed
+
+- The README and the doc comments name `"accounts": "customers"`, the new name
+  of `"accounts": "portal"` in `marcapony.json`. Nothing in the SDK changes.
+
+## [0.30.0] - 2026-12-21
+
+### Added
+
+- `options().emailDelivery`: what the sign-in e-mail carries, `code`, `link`
+  or `both`, as the business chose. Platforms that do not say read as `both`.
+  Type `EmailDelivery`.
+- `sendCode(email, { returnTo })`: where the e-mailed link brings the visitor
+  back to. Defaults to the page they are on, hash route included; anything but
+  a path that starts with one `/` throws `TypeError`.
+- `auth.waitForSignIn({ signal, intervalMs, timeoutMs })`: resolves once the
+  visitor has opened the e-mailed link in this browser (signed in, or
+  `needsProfile`), or `{ signedIn: false }` after the timeout (15 minutes).
+  Type `WaitForSignInOptions`.
+
+### Changed
+
+- `SignInOptions` has the new required field `emailDelivery`. Code that builds
+  a `SignInOptions` itself (a fallback offer, a test) must add it.
+- With `emailDelivery: 'link'` the e-mail has no code. An app that always
+  shows a code field should show "open the link" instead and call
+  `waitForSignIn()`.
+- The e-mailed link now lands on the page `sendCode` was called from instead
+  of the app's root, on platforms that support it.
 
 ## [0.29.0] - 2026-12-20
 

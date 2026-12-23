@@ -521,7 +521,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `browserFeatures`    | no       | Browser features the app's frame may use, such as `camera` (at most 12); see "Browser features" |
 | `notifications`      | no       | The notification categories the app sends its customers; see "Notifications" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
-| `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
+| `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`; and `summaryPath`, see "Summary on the portal's home page" |
 | `signIn`             | no       | Replaced by `accounts`; still accepted for a while, with a warning              |
 | `signInScreen`       | no       | Apps that use portal accounts: how the sign-in pages look for this app's visitors; see below |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
@@ -536,6 +536,35 @@ settings. `npx marcapony app link` writes it for a new project, and
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
+
+### Summary on the portal's home page
+
+A portal app can offer a short summary that the owner adds to the home page of
+the customer portal. The app sends data and the portal draws it in its own
+style. Name a server route in `marcapony.json`:
+
+```json
+{ "placement": "portal", "portal": { "title": "Loyalty", "summaryPath": "/api/summary" } }
+```
+
+The platform sends `GET` requests to it as the signed-in customer, so
+`mp.identity(request)` and `mp.forRequest(request).me` work as in any other
+route. `accept-language` is the portal's language. Answer JSON:
+
+```ts
+app.get('/api/summary', async (c) => {
+  const who = await mp.identity(c.req.raw)
+  if (!who) return c.body(null, 204)
+  return c.json({ title: 'Stamps', value: '7 / 10', text: '3 to go', path: '/card' })
+})
+```
+
+Every field is optional plain text: `title` (60 characters), `value` (40),
+`text` (160) and `path`, the page of the app that the card opens. The card
+needs a `value` or a `text`: a `title` alone counts as nothing to show. A `path`
+that does not start with `/` is ignored. Answer 204 when there is nothing to
+show. The block is left out when the app takes longer than 3 seconds, fails, or
+answers something else or more than 8 KB.
 
 ### Automation templates
 
@@ -686,13 +715,15 @@ before it reaches an account.
 ### Sign-in
 
 `placement` says where an app lives and `accounts` says who can sign in to it.
-With `"accounts": "portal"` the account's portal customers can sign in.
+With `"accounts": "customers"` the account's customers can sign in (the
+account needs Üyelik, its customer accounts, switched on). `"portal"` is the
+older name for the same value and is still accepted.
 
 | `placement` | `accounts`             | What it means |
 | ----------- | ---------------------- | ------------- |
 | `public`    | `none` or left out     | Open to anyone on its own address; nobody signs in |
-| `public`    | `portal`               | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
-| `portal`    | `portal` or left out   | Only inside the customer portal; sign-in is always required |
+| `public`    | `customers`            | Open to anyone on its own address; a visitor may sign in with a portal account. `dataAccess` is `customer`. The app is not listed in the portal or opened inside it |
+| `portal`    | `customers` or left out | Only inside the customer portal; sign-in is always required |
 | `dashboard` | not allowed            | The team signs in to the dashboard |
 
 A game that anyone can play and that keeps a signed-in player's progress is a
@@ -702,7 +733,7 @@ public app with portal accounts:
 {
   "runtime": "2026-12",
   "placement": "public",
-  "accounts": "portal",
+  "accounts": "customers",
   "dataAccess": "customer",
   "signInScreen": {
     "title": { "en": "Welcome back", "tr": "Tekrar hoş geldin" },
@@ -737,7 +768,7 @@ public app with portal accounts:
   sign-in, and a public app with portal accounts always makes it optional.
   `"signIn": "required"` on a public app is refused. An app that had
   `"placement": "portal"` with `"signIn": "optional"` to be open to everyone is
-  now `"placement": "public"` with `"accounts": "portal"`. The platform moves
+  now `"placement": "public"` with `"accounts": "customers"`. The platform moves
   existing apps like this one there; change `marcapony.json` to match once the
   app's page in the dashboard shows it. A deploy does not move an app out of
   the portal (that is a request the owner approves on the app's page), so keep
@@ -991,7 +1022,7 @@ A mistake in these fields stops `marcapony app deploy` before the build.
 ### Collections
 
 An app with `"dataAccess": "customer"` (a portal app, or a public app with
-`"accounts": "portal"`) can keep its own JSON records for each signed-in
+`"accounts": "customers"`) can keep its own JSON records for each signed-in
 customer. Declare the collections, deploy, and use them through
 `mp.forRequest(request).me.records(name)` in the SDK:
 

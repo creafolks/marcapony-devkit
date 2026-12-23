@@ -13,7 +13,7 @@
   "runtime": "2026-12",
   "ignore": ["coverage/", "*.log"],
   "placement": "public",
-  "accounts": "portal",
+  "accounts": "customers",
   "dataAccess": "customer",
   "apiScopes": ["site:read"],
   "signInScreen": {

@@ -123,7 +123,7 @@ throws before any request is sent.
 
 ## Signed-in visitors and team members
 
-An app that uses portal accounts (`"accounts": "portal"` on a public app, or an
+An app that uses portal accounts (`"accounts": "customers"` on a public app, or an
 app in the customer portal) receives a signed identity on every request from a
 signed-in person, and so does an app in the Marcapony dashboard. Read it with `identity()` and make calls on their behalf
 through `forRequest()`, created per request and never cached in module scope.
@@ -317,7 +317,7 @@ keeps the score), is a public app that uses portal accounts. Declare it in
 {
   "runtime": "2026-12",
   "placement": "public",
-  "accounts": "portal",
+  "accounts": "customers",
   "dataAccess": "customer"
 }
 ```
@@ -358,10 +358,15 @@ The page can carry the app's look instead of the portal's: declare
 handles a password:
 
 ```ts
-const offer = await auth.options() // { emailCode, signUp, google, signUpForm }
+const offer = await auth.options() // { emailCode, emailDelivery, signUp, google, signUpForm }
 if (offer.emailCode) {
   await auth.sendCode(email, { locale: 'en' })
-  const { signedIn } = await auth.verifyCode(email, code)
+  if (offer.emailDelivery === 'link') {
+    // No code to type: the visitor opens the link, here or in another tab.
+    const state = await auth.waitForSignIn()
+  } else {
+    const { signedIn } = await auth.verifyCode(email, code)
+  }
 }
 await auth.signOut()
 ```
@@ -369,9 +374,15 @@ await auth.signOut()
 - `sendCode` resolves the same way whether or not an e-mail went out, so it
   cannot be used to find out who has an account. Say "if the address can sign
   in, a code is on its way".
-- The e-mail holds a six-digit code and a sign-in link. The link opens a
-  confirmation page on the app's address; after the visitor confirms they land
-  on `/` already signed in, so call `auth.me()` when the app starts.
+- `options().emailDelivery` says what the e-mail holds, as the business chose:
+  `code` a six-digit code, `link` a sign-in link, `both` the two. With `link`,
+  do not ask for a code: say the link is on its way and call
+  `auth.waitForSignIn()`, which resolves once the visitor has opened it in this
+  browser (`signal` stops it).
+- The link opens a confirmation page on the app's address; after the visitor
+  confirms they land back on the page `sendCode` was called from (its
+  `returnTo`, the current page and hash by default) already signed in, so call
+  `auth.me()` when the app starts.
 - A code or link requested through the app works only on that app.
 - `options().signUp` says what happens to an address without an account: `app`
   creates one when the code is correct, `hosted` means registration needs the
@@ -477,7 +488,7 @@ These need a platform release that is not live yet.
 ## Your app's own records
 
 An app with `"dataAccess": "customer"` (a portal app, or a public app with
-`"accounts": "portal"`) can keep JSON records for the signed-in customer:
+`"accounts": "customers"`) can keep JSON records for the signed-in customer:
 preferences, a log, a wish list. Declare a collection under `collections` in
 `marcapony.json` together with a permission that grants `records.own.read`
 and `records.own.write` (see the `marcapony` CLI's README), deploy, and have
@@ -699,7 +710,7 @@ set in the dashboard):
 | ------------ | --------- | --------------------------------------------------------------- |
 | `account`    | site      | every route its scopes allow (integrations, back-office tools)  |
 | `visitor`    | site      | catalog reads, bookings and form entries for anonymous visitors |
-| `customer`   | portal, or site with `accounts: portal` | the same as `visitor`; `me.*` through `forRequest()` |
+| `customer`   | portal, or site with `accounts: customers` | the same as `visitor`; `me.*` through `forRequest()` |
 | `team`       | portal    | the same as `visitor`; account groups through `forRequest()`    |
 
 A deploy can only narrow it; widening is done in the dashboard.

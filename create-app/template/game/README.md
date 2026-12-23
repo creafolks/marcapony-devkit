@@ -9,7 +9,7 @@ app's own screen, and the portal's full sign-in page.
 Create the app under **My Apps** with:
 
 - **Placement:** public, with sign-in through the portal's accounts
-  (`"placement": "public"`, `"accounts": "portal"`)
+  (`"placement": "public"`, `"accounts": "customers"`)
 - **Data access:** customer (`"dataAccess": "customer"`)
 - **Scopes:** none to choose. `site:read` (the site theme) is declared in `apiScopes`
   in `marcapony.json`, and the score records come with `collections`
@@ -17,7 +17,7 @@ Create the app under **My Apps** with:
   - `keep-score`, "Save my best score": `records.own.read`, `records.own.write`.
     Give it to every customer, or the score is not saved.
 
-`"accounts": "portal"` on a public app is what lets a visitor open the app
+`"accounts": "customers"` on a public app is what lets a visitor open the app
 without an account and sign in with the business's portal account when they
 want to. The app stays on its own address and is not listed in the customer
 portal. Sign-in from the app needs `"runtime": "2026-12"` or newer and the
@@ -39,8 +39,9 @@ address under `/_marcapony/`:
 | Call                                  | What it does                                           |
 | ------------------------------------- | ------------------------------------------------------ |
 | `auth.me()`                           | Who is signed in, and whether they may use the app     |
-| `auth.options()`                      | Whether a code can be sent, and how new accounts start |
-| `auth.sendCode(email)`                | E-mails a six-digit code and a sign-in link            |
+| `auth.options()`                      | Whether a code can be sent, what the e-mail carries, and how new accounts start |
+| `auth.sendCode(email)`                | E-mails a code, a sign-in link or both, back to this page |
+| `auth.waitForSignIn()`                | Waits until the visitor opens the link in this browser |
 | `auth.verifyCode(email, code)`        | Signs the visitor in, or asks for the sign-up fields   |
 | `signUpSheet({ fields })`             | Asks a new visitor for those fields and creates the account |
 | `auth.signInUrl({ returnTo })`        | The full sign-in page: password, Google, registration  |

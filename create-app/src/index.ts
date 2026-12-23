@@ -30,6 +30,7 @@ const DEFAULT_DIR = 'marcapony-app'
 export const TEMPLATES = [
   { name: 'blank', summary: 'A starting point that lists your products' },
   { name: 'booking', summary: 'Customers book and cancel appointments in the portal' },
+  { name: 'portal-home', summary: 'A home page of your own for the customer portal' },
   { name: 'shop', summary: 'Products, a cart and checkout with a payment link' },
   { name: 'team-tool', summary: "Your team approves and updates today's reservations" },
   { name: 'character', summary: 'A character from your business that chats with visitors' },

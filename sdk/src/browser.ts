@@ -19,6 +19,13 @@ export interface SignInOptions {
   /** Whether a code can be sent to an e-mail address from inside the app. */
   emailCode: boolean
   /**
+   * What the sign-in e-mail carries: `code` a six-digit code, `link` a sign-in
+   * link only, `both` the two. With `link` there is no code to ask for: tell
+   * the visitor to open the link and wait for it (`waitForSignIn()`).
+   * Platforms that do not say read as `both`.
+   */
+  emailDelivery: EmailDelivery
+  /**
    * What happens to an address without an account: `app` creates one when the
    * code is correct, `hosted` means registration needs the full sign-in page
    * (`signInUrl()`), `closed` means the business invites its customers itself.
@@ -40,6 +47,9 @@ export interface SignInOptions {
    */
   signUpForm: SignUpForm | null
 }
+
+/** What the sign-in e-mail carries. */
+export type EmailDelivery = 'code' | 'link' | 'both'
 
 /** What the portal's sign-up asks for besides the e-mail address. */
 export interface SignUpProfile {
@@ -149,6 +159,26 @@ export interface LocaleOptions {
 export interface SendCodeOptions {
   /** The language of the e-mail, such as `tr` or `en`. Defaults to the account's. */
   locale?: string
+  /**
+   * Where the e-mailed link brings the visitor back to: a path inside this
+   * app that starts with one `/` (relative to `base`), a hash route included,
+   * at most 2000 characters, with no backslash, control character or `.`/`..`
+   * segment before the query or hash. Defaults to the page they are on (`/`
+   * when that is too long). Throws `TypeError` for anything else.
+   */
+  returnTo?: string
+}
+
+export interface WaitForSignInOptions {
+  /** Stops waiting; the promise rejects with the signal's reason. */
+  signal?: AbortSignal
+  /** How often to ask, in milliseconds. Defaults to 3000. */
+  intervalMs?: number
+  /**
+   * How long to wait in all, in milliseconds. Defaults to 15 minutes, about
+   * as long as the link lasts. The promise resolves `{ signedIn: false }` then.
+   */
+  timeoutMs?: number
 }
 
 export interface SignInUrlOptions {
@@ -227,11 +257,20 @@ export interface BrowserAuth {
   /** What the account offers. Ask before drawing the form. */
   options: (options?: LocaleOptions) => Promise<SignInOptions>
   /**
-   * Sends a six-digit code and a sign-in link to the address. Resolves the
-   * same way whether or not anything was sent, so it cannot be used to find
-   * out who has an account.
+   * Sends the sign-in e-mail to the address: a six-digit code, a sign-in link
+   * or both (`options().emailDelivery`). The link brings the visitor back to
+   * `returnTo`. Resolves the same way whether or not anything was sent, so it
+   * cannot be used to find out who has an account.
    */
   sendCode: (email: string, options?: SendCodeOptions) => Promise<void>
+  /**
+   * Waits until the visitor has opened the e-mailed link in this browser, in
+   * this tab or another, and resolves with `me()`'s answer: signed in, or
+   * `needsProfile` for a new address whose sign-up asks for more. Asks every
+   * `intervalMs`, and at once when the tab comes back into view. A failed
+   * check is tried again on the next round.
+   */
+  waitForSignIn: (options?: WaitForSignInOptions) => Promise<SignedInState>
   /**
    * Signs the visitor in with the code from the e-mail. `signedIn` is false
    * for a wrong, used or expired code, and for anything that is not six digits
@@ -369,19 +408,47 @@ function readSignUpForm(value: unknown): SignUpForm | null {
   }
 }
 
+function readEmailDelivery(value: unknown): EmailDelivery {
+  return value === 'code' || value === 'link' ? value : 'both'
+}
+
 function isReturnPath(value: string): boolean {
   return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
 }
 
-/** The page the visitor is on, as a path inside the app (without `base`). */
-function currentPath(base: string): string {
+const LINK_RETURN_MAX = 2000
+/** A `.` or `..` segment, plain or percent-encoded, which the browser resolves away. */
+const DOT_SEGMENT = /(^|\/)(\.|%2e){1,2}(\/|$)/i
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+/** What the platform keeps as the e-mailed link's return path; it drops anything else. */
+function isLinkReturnPath(value: string): boolean {
+  if (!isReturnPath(value) || value.length > LINK_RETURN_MAX || hasControlCharacter(value)) {
+    return false
+  }
+  const pathEnd = value.search(/[?#]/)
+  return !DOT_SEGMENT.test(pathEnd === -1 ? value : value.slice(0, pathEnd))
+}
+
+/**
+ * The page the visitor is on, as a path inside the app (without `base`), with
+ * its hash when asked for (an e-mailed link lands on the hash route too).
+ */
+function currentPath(base: string, options?: { hash?: boolean }): string {
   if (typeof location === 'undefined') return '/'
-  const { pathname, search } = location
+  const { pathname, search, hash } = location
   const inside =
     base && (pathname === base || pathname.startsWith(`${base}/`))
       ? pathname.slice(base.length) || '/'
       : pathname
-  return `${inside}${search}`
+  return `${inside}${search}${options?.hash ? hash : ''}`
 }
 
 /** The helpers for an app served under `base`. Most apps use the ready-made `auth`. */
@@ -433,7 +500,7 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     refuse(response, route)
   }
 
-  return {
+  const helpers: BrowserAuth = {
     options: async (request) => {
       const query = request?.locale
         ? `?${new URLSearchParams({ locale: request.locale }).toString()}`
@@ -443,6 +510,7 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       const body = (await response.json()) as Partial<Record<keyof SignInOptions, unknown>>
       const options: SignInOptions = {
         emailCode: body.emailCode === true,
+        emailDelivery: readEmailDelivery(body.emailDelivery),
         signUp: body.signUp === 'app' || body.signUp === 'hosted' ? body.signUp : 'closed',
         google: body.google === true,
         signUpForm: null,
@@ -455,12 +523,24 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
     },
 
     sendCode: async (email, options) => {
+      let returnTo = options?.returnTo
+      if (returnTo === undefined) {
+        const here = currentPath(resolveBase(), { hash: true })
+        returnTo = isLinkReturnPath(here) ? here : '/'
+      } else if (!isLinkReturnPath(returnTo)) {
+        throw new TypeError(
+          'returnTo must be a path on this app that starts with one "/", without dot segments, at most 2000 characters',
+        )
+      }
       const response = await call('POST', 'email-code/send', {
         email,
         ...(options?.locale ? { locale: options.locale } : {}),
+        returnTo,
       })
       if (!response.ok) refuse(response, 'email-code/send')
     },
+
+    waitForSignIn: (options) => waitForSignIn(() => helpers.me(), options),
 
     verifyCode: async (email, code, options) => {
       const digits = code.trim()
@@ -583,6 +663,75 @@ export function createBrowserAuth(config: BrowserAuthOptions = {}): BrowserAuth 
       return `${base}${PREFIX}/sign-in?${query.toString()}`
     },
   }
+  return helpers
+}
+
+const WAIT_INTERVAL_MS = 3000
+const WAIT_TIMEOUT_MS = 15 * 60 * 1000
+
+function waitForSignIn(
+  me: () => Promise<SignedInState>,
+  options: WaitForSignInOptions = {},
+): Promise<SignedInState> {
+  const { signal } = options
+  const intervalMs = Math.max(500, options.intervalMs ?? WAIT_INTERVAL_MS)
+  const deadline = Date.now() + (options.timeoutMs ?? WAIT_TIMEOUT_MS)
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason)
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let checking = false
+    let done = false
+    const finish = (settle: () => void) => {
+      if (done) return
+      done = true
+      if (timer !== undefined) clearTimeout(timer)
+      clearTimeout(deadlineTimer)
+      signal?.removeEventListener('abort', onAbort)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible)
+      }
+      settle()
+    }
+    const onAbort = () => finish(() => reject(signal?.reason))
+    // Holds even when a check hangs (a stalled connection has no timeout).
+    const deadlineTimer = setTimeout(
+      () => finish(() => resolve({ signedIn: false })),
+      Math.max(0, deadline - Date.now()),
+    )
+    const check = async () => {
+      if (done || checking) return
+      checking = true
+      if (timer !== undefined) clearTimeout(timer)
+      try {
+        const state = await me()
+        if (state.signedIn || ('needsProfile' in state && state.needsProfile)) {
+          finish(() => resolve(state))
+          return
+        }
+      } catch {
+        // A failed check is tried again on the next round.
+      } finally {
+        checking = false
+      }
+      if (done) return
+      if (Date.now() >= deadline) {
+        finish(() => resolve({ signedIn: false }))
+        return
+      }
+      timer = setTimeout(check, Math.min(intervalMs, Math.max(0, deadline - Date.now())))
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    signal?.addEventListener('abort', onAbort)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible)
+    }
+    timer = setTimeout(check, intervalMs)
+  })
 }
 
 /**
