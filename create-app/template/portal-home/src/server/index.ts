@@ -38,11 +38,12 @@ app.get('/api/home', async (c) => {
 
   // A home page has to open even when one of its parts cannot be read.
   try {
-    const [page, business] = await Promise.all([
-      mp.forRequest(c.req.raw).me.reservations.list({ perPage: 50 }),
-      mp.business.get(),
-    ])
+    const business = await mp.business.get()
     const now = nowIn(business.timezone)
+    // The newest come first: without `from`, old appointments take up the page.
+    const page = await mp
+      .forRequest(c.req.raw)
+      .me.reservations.list({ from: now.slice(0, 10), perPage: 50 })
     const startOf = (entry: { requestedDate: string; requestedTime: string }) =>
       `${entry.requestedDate.slice(0, 10)} ${entry.requestedTime.slice(0, 5)}`
     const [next] = page.data
