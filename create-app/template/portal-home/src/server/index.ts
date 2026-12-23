@@ -37,8 +37,7 @@ app.get('/api/home', async (c) => {
     const today = new Date().toISOString().slice(0, 10)
     const [next] = page.data
       .filter(
-        (entry) =>
-          UPCOMING.has(String(entry.status)) && entry.requestedDate.slice(0, 10) >= today,
+        (entry) => UPCOMING.has(String(entry.status)) && entry.requestedDate.slice(0, 10) >= today,
       )
       .sort((a, b) =>
         `${a.requestedDate} ${a.requestedTime}`.localeCompare(

@@ -7,16 +7,11 @@
     "dir": "dist/client"
   },
   "routes": {
-    "server": [
-      "/api/*"
-    ],
+    "server": ["/api/*"],
     "notFound": "spa"
   },
   "runtime": "2026-10",
-  "ignore": [
-    "coverage/",
-    "*.log"
-  ],
+  "ignore": ["coverage/", "*.log"],
   "placement": "portal",
   "dataAccess": "customer",
   "apiScopes": [
@@ -30,9 +25,7 @@
     {
       "id": "view-bookings",
       "label": "See my appointments",
-      "grants": [
-        "reservations.own.read"
-      ]
+      "grants": ["reservations.own.read"]
     }
   ],
   "portal": {
