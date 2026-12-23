@@ -8,6 +8,7 @@
     "create-app"
   ],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
     "build": "bun run --filter '*' build",
