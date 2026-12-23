@@ -123,7 +123,7 @@ throws before any request is sent.
 
 ## Signed-in visitors and team members
 
-An app that uses portal accounts (`"accounts": "portal"` on a public app, or an
+An app that uses portal accounts (`"accounts": "customers"` on a public app, or an
 app in the customer portal) receives a signed identity on every request from a
 signed-in person, and so does an app in the Marcapony dashboard. Read it with `identity()` and make calls on their behalf
 through `forRequest()`, created per request and never cached in module scope.
@@ -239,7 +239,7 @@ keeps the score), is a public app that uses portal accounts. Declare it in
 {
   "runtime": "2026-12",
   "placement": "public",
-  "accounts": "portal",
+  "accounts": "customers",
   "dataAccess": "customer"
 }
 ```
@@ -410,7 +410,7 @@ These need a platform release that is not live yet.
 ## Your app's own records
 
 An app with `"dataAccess": "customer"` (a portal app, or a public app with
-`"accounts": "portal"`) can keep JSON records for the signed-in customer:
+`"accounts": "customers"`) can keep JSON records for the signed-in customer:
 preferences, a log, a wish list. Declare a collection under `collections` in
 `marcapony.json` together with a permission that grants `records.own.read`
 and `records.own.write` (see the `marcapony` CLI's README), deploy, and have
@@ -632,7 +632,7 @@ set in the dashboard):
 | ------------ | --------- | --------------------------------------------------------------- |
 | `account`    | site      | every route its scopes allow (integrations, back-office tools)  |
 | `visitor`    | site      | catalog reads, bookings and form entries for anonymous visitors |
-| `customer`   | portal, or site with `accounts: portal` | the same as `visitor`; `me.*` through `forRequest()` |
+| `customer`   | portal, or site with `accounts: customers` | the same as `visitor`; `me.*` through `forRequest()` |
 | `team`       | portal    | the same as `visitor`; account groups through `forRequest()`    |
 
 A deploy can only narrow it; widening is done in the dashboard.

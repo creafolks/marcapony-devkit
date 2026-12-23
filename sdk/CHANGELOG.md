@@ -4,6 +4,13 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.30.1] - 2026-12-23
+
+### Changed
+
+- The README and the doc comments name `"accounts": "customers"`, the new name
+  of `"accounts": "portal"` in `marcapony.json`. Nothing in the SDK changes.
+
 ## [0.30.0] - 2026-12-21
 
 ### Added

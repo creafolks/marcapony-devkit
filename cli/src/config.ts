@@ -53,7 +53,7 @@ export interface MarcaponyConfig {
    * Where the app lives: `portal` (only inside the customer portal, behind its
    * login, receives a signed identity), `dashboard` (used by the account's team
    * inside the Marcapony dashboard: no public address, works with team data) or
-   * `public` (its own address, open to anyone; with `accounts: "portal"`
+   * `public` (its own address, open to anyone; with `accounts: "customers"`
    * visitors can also sign in with the portal's accounts).
    * Omitted leaves the stored placement alone; a deploy can move an app into the
    * portal, or a team app from the portal to the dashboard, but never back out.
@@ -74,12 +74,13 @@ export interface MarcaponyConfig {
    * stored value alone; a change the platform does not apply at deploy becomes
    * a request the owner approves on the app's page. Version 2.
    */
-  accounts?: 'none' | 'portal'
+  /** `customers`; `portal` is its older name and still works. */
+  accounts?: 'none' | 'customers' | 'portal'
   /**
    * Whose data the app works with. On the site: `account` (every customer's
    * records, for integrations and back-office tools) or `visitor` (catalog,
    * bookings and form entries only). In the portal, or on a public app with
-   * `accounts: "portal"`: `customer` (signed-in customers, `me.*`); in the
+   * `accounts: "customers"`: `customer` (signed-in customers, `me.*`); in the
    * portal also `team` (team members). A deploy can only narrow it,
    * or pick `customer` / `team` when it moves the app into the portal; a wider
    * value becomes a request the owner approves on the app's page in the
@@ -151,7 +152,7 @@ export interface MarcaponyConfig {
   /**
    * Replaced by `accounts`; still accepted for a while, with a warning. A
    * portal app always requires sign-in, and a public app with
-   * `accounts: "portal"` always makes it optional, so the field says nothing
+   * `accounts: "customers"` always makes it optional, so the field says nothing
    * new. `required` on a public app is refused. Version 2.
    * @deprecated Use `placement` and `accounts`.
    */
@@ -161,14 +162,14 @@ export interface MarcaponyConfig {
    * sent there from this app: a title, a text, a logo, the layout and the
    * background. Values only, no code or styles; images are paths in the app's
    * public files. The owner can switch it off on the app's page in the
-   * dashboard. Apps that use portal accounts only (`accounts: "portal"`, or a
+   * dashboard. Apps that use portal accounts only (`accounts: "customers"`, or a
    * portal app). Version 2.
    */
   signInScreen?: SignInScreenDeclaration
   /**
    * The records the app keeps for each signed-in customer (apps with
    * `"dataAccess": "customer"`: in the portal, or public with
-   * `accounts: "portal"`), read and written through `me.records(name)` in the
+   * `accounts: "customers"`), read and written through `me.records(name)` in the
    * SDK.
    * Omitted leaves the stored collections alone; an empty list removes them
    * (their records are kept for 30 days).

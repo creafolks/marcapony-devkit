@@ -76,15 +76,15 @@
     },
     "placement": {
       "enum": ["portal", "public", "dashboard"],
-      "description": "Where the app lives. `portal`: only inside the customer portal, behind its login; it always uses the portal's accounts and always requires sign-in. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `accounts`, `signIn`, `signInScreen` and `portal` do not apply. `public`: its own address, open to anyone; with `accounts` set to `portal` visitors can also sign in with the portal's accounts."
+      "description": "Where the app lives. `portal`: only inside the customer portal, behind its login; it always uses the portal's accounts and always requires sign-in. `dashboard`: used by the account's team inside the Marcapony dashboard; it has no public address and works with team data (`dataAccess` is `team`), and `accounts`, `signIn`, `signInScreen` and `portal` do not apply. `public`: its own address, open to anyone; with `accounts` set to `customers` visitors can also sign in with the account's customer accounts."
     },
     "accounts": {
-      "enum": ["none", "portal"],
-      "description": "Who can sign in to the app. `portal`: the account's portal customers. On a public app sign-in is always optional, the app works with `dataAccess` `customer`, and it is never listed in or opened inside the portal. A portal app always uses the portal's accounts and may leave this out. Sign-in from inside the app (the routes under /_marcapony/) needs runtime 2026-12 or newer. `none` (or left out on a public app): nobody signs in. Not for dashboard apps."
+      "enum": ["none", "customers", "portal"],
+      "description": "Who can sign in to the app. `customers`: the account's customer accounts (Üyelik), the same accounts the customer portal uses; `portal` is the older name for it and still works. On a public app sign-in is always optional, the app works with `dataAccess` `customer`, and it is never listed in or opened inside the portal. A portal app always uses the portal's accounts and may leave this out. Sign-in from inside the app (the routes under /_marcapony/) needs runtime 2026-12 or newer. `none` (or left out on a public app): nobody signs in. Not for dashboard apps."
     },
     "dataAccess": {
       "enum": ["account", "visitor", "customer", "team"],
-      "description": "Whose data the app works with. Public apps: `account` or `visitor`, or `customer` with `accounts` set to `portal`. Portal apps: `customer` or `team`. Dashboard apps: `team`."
+      "description": "Whose data the app works with. Public apps: `account` or `visitor`, or `customer` with `accounts` set to `customers`. Portal apps: `customer` or `team`. Dashboard apps: `team`."
     },
     "apiScopes": {
       "type": "array",

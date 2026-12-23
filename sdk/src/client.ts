@@ -95,7 +95,7 @@ export type SharedRecords = <T extends RecordData = RecordData>(
 export interface MarcaponyClient {
   /**
    * Who is signed in on this request, or null. Only apps that use portal
-   * accounts (`"accounts": "portal"` on a public app, or a portal app) and
+   * accounts (`"accounts": "customers"` on a public app, or a portal app) and
    * dashboard apps receive one; null for a visitor who has not signed in or
    * whom the business has not given the app. For display; the platform
    * enforces access.
