@@ -519,7 +519,7 @@ settings. `npx marcapony app link` writes it for a new project, and
 | `apiScopes`          | no       | The API scopes the server key needs, as names or `{ "scope", "reason" }` (at most 50); see "API scopes and the owner's approval" |
 | `reservationInvites` | no       | `true` when the public app is the page a reservation invite link opens; see "Reservation invite pages" |
 | `permissions`        | no       | Permissions the app offers (`id`, `label`, `grants`); the owner assigns them (seller grants `products.own.*` only to a portal role) |
-| `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`                                 |
+| `portal`             | no       | Portal menu entry: `title`, `icon`, `sortOrder`; and `summaryPath`, see "Summary on the portal's home page" |
 | `signIn`             | no       | Replaced by `accounts`; still accepted for a while, with a warning              |
 | `signInScreen`       | no       | Apps that use portal accounts: how the sign-in pages look for this app's visitors; see below |
 | `collections`        | no       | Records the app keeps, per signed-in customer or shared; see below              |
@@ -534,6 +534,33 @@ settings. `npx marcapony app link` writes it for a new project, and
 
 Add `"$schema": "./node_modules/marcapony/manifest.schema.json"` for completion
 in your editor. Projects linked before this format keep working unchanged.
+
+### Summary on the portal's home page
+
+A portal app can offer a short summary that the owner adds to the home page of
+the customer portal. The app sends data and the portal draws it in its own
+style. Name a server route in `marcapony.json`:
+
+```json
+{ "placement": "portal", "portal": { "title": "Loyalty", "summaryPath": "/api/summary" } }
+```
+
+The platform sends `GET` requests to it as the signed-in customer, so
+`mp.identity(request)` and `mp.forRequest(request).me` work as in any other
+route. `accept-language` is the portal's language. Answer JSON:
+
+```ts
+app.get('/api/summary', async (c) => {
+  const who = await mp.identity(c.req.raw)
+  if (!who) return c.body(null, 204)
+  return c.json({ title: 'Stamps', value: '7 / 10', text: '3 to go', path: '/card' })
+})
+```
+
+Every field is optional plain text: `title` (60 characters), `value` (40),
+`text` (160) and `path`, the page of the app that the card opens. Answer 204
+when there is nothing to show. The block is left out when the app takes longer
+than 3 seconds, fails, or answers something else.
 
 ### Automation templates
 
