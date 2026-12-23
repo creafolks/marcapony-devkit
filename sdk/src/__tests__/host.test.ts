@@ -42,6 +42,26 @@ function fake(options: FakeOptions = {}) {
   const posted: Posted[] = []
   const listeners: Array<(event: unknown) => void> = []
   const confirms: string[] = []
+  const opened: Array<{ url: string; target: string; features: string }> = []
+  const documentListeners: Array<() => void> = []
+  const location = {
+    ancestorOrigins: ancestor ? [ancestor] : [],
+    href: `${APP}/orders`,
+    pathname: '/orders',
+    search: '',
+  }
+  const history = {
+    pushState(_state: unknown, _title: string, url?: string) {
+      if (!url) return
+      const next = new URL(url, location.href)
+      location.href = next.href
+      location.pathname = next.pathname
+      location.search = next.search
+    },
+    replaceState(state: unknown, title: string, url?: string) {
+      history.pushState(state, title, url)
+    },
+  }
   const parent = {
     postMessage: (message: Record<string, unknown>, origin: string) =>
       posted.push({ message, origin }),
@@ -53,8 +73,20 @@ function fake(options: FakeOptions = {}) {
       listeners.push(listener)
     },
     navigator: { language: 'tr-TR' },
-    location: { ancestorOrigins: ancestor ? [ancestor] : [], href: `${APP}/orders` },
-    document: { referrer, documentElement: root },
+    location,
+    history,
+    open: (url: string, target: string, features: string) => {
+      opened.push({ url, target, features })
+      return null
+    },
+    document: {
+      referrer,
+      documentElement: root,
+      visibilityState: 'visible',
+      addEventListener: (_type: string, listener: () => void) => {
+        documentListeners.push(listener)
+      },
+    },
     confirm: (text: string) => {
       confirms.push(text)
       return confirmAnswer
@@ -67,6 +99,13 @@ function fake(options: FakeOptions = {}) {
     posted,
     root,
     confirms,
+    opened,
+    history,
+    location,
+    setDocumentVisibility(state: 'visible' | 'hidden') {
+      ;(win.document as { visibilityState: string }).visibilityState = state
+      for (const listener of documentListeners) listener()
+    },
     deliver(data: unknown, origin = DASHBOARD, source: unknown = parent) {
       for (const listener of listeners) listener({ data, origin, source })
     },
@@ -127,7 +166,7 @@ describe('connectHost: greeting', () => {
   it('says mp:ready to the origin of the framing page', () => {
     const env = fake()
     connectHost({ window: env.window })
-    expect(env.posted).toEqual([{ message: { type: 'mp:ready' }, origin: DASHBOARD }])
+    expect(env.posted).toEqual([{ message: { type: 'mp:ready', bridge: 2 }, origin: DASHBOARD }])
   })
 
   it('falls back to the referrer, then to the dashboard origins, never to *', () => {
@@ -340,10 +379,270 @@ describe('connectHost: portal', () => {
     expect(env.root.properties.get('--background')).toBe('18 18 18')
     host.toast('info', 'Hello')
     host.askMarco('Hi')
-    expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready', 'mp:title'])
+    // The bare theme pins the portal; the SDK greets it there once more in
+    // case it speaks version 2, and sends the title at once.
+    expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready', 'mp:ready', 'mp:title'])
     expect(env.posted.at(-1)?.origin).toBe('https://portal.example')
     // A framed page cannot open the browser's dialog: the app draws its own.
     expect(await host.confirm({ title: 'Sure?', body: 'Really.' })).toBe(false)
     expect(env.confirms).toEqual([])
+  })
+})
+
+const PORTAL = 'https://portal.example'
+
+const initV2 = (extra: Record<string, unknown> = {}) => ({
+  type: 'mp:init',
+  surface: 'portal',
+  bridgeVersion: 2,
+  theme: theme(),
+  locale: 'tr',
+  path: '/orders',
+  visible: true,
+  capabilities: ['toast', 'confirm', 'open', 'open-tab', 'notifications', 'go', 'viewport'],
+  ...extra,
+})
+
+function lastOf(env: ReturnType<typeof fake>, type: string) {
+  return [...env.posted].reverse().find((p) => p.message.type === type)
+}
+
+describe('connectHost: bridge v2', () => {
+  it('reads surface, capabilities and visibility from mp:init', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    expect(host.bridgeVersion).toBe(0)
+    expect(host.capabilities()).toEqual([])
+    env.deliver(
+      initV2({ capabilities: ['toast', 'open-tab', 'resize', 'go'], visible: false }),
+      PORTAL,
+    )
+    expect(host.surface).toBe('portal')
+    expect(host.bridgeVersion).toBe(2)
+    expect(host.capabilities()).toEqual(['toast', 'open-tab', 'go'])
+    expect(host.visible).toBe(false)
+  })
+
+  it('takes the panel as the dashboard, only from its origins', () => {
+    const env = fake()
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2({ surface: 'panel' }), 'https://evil.example')
+    expect(host.surface).toBe('standalone')
+    env.deliver(initV2({ surface: 'panel' }))
+    expect(host.surface).toBe('dashboard')
+  })
+
+  it('lets toast, confirm and open reach a portal that lists them', async () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2(), PORTAL)
+    host.toast('success', 'Saved')
+    host.open({ kind: 'order', id: 'o1' })
+    host.askMarco('Hi')
+    host.reportIdentity(false)
+    const answer = host.confirm({ title: 'Delete?', body: 'Gone.' })
+    const request = lastOf(env, 'mp:confirm')?.message as Record<string, unknown>
+    env.deliver({ type: 'mp:confirm:result', id: request.id, ok: true }, PORTAL)
+    expect(await answer).toBe(true)
+    const types = env.posted.map((p) => p.message.type)
+    expect(types).toContain('mp:toast')
+    expect(types).toContain('mp:open')
+    expect(types).not.toContain('mp:marco')
+    expect(types).not.toContain('mp:identity')
+    expect(env.posted.every((p) => p.origin === PORTAL)).toBe(true)
+  })
+
+  it('sends nothing a host does not list', async () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2({ capabilities: [] }), PORTAL)
+    host.toast('info', 'x')
+    host.open({ kind: 'order', id: 'o1' })
+    expect(await host.confirm({ title: 'Sure?', body: '' })).toBe(false)
+    expect(await host.openInNewTab('/scan')).toBe('unsupported')
+    expect(await host.requestNotifications({ category: 'reward' })).toBe('unsupported')
+    expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready'])
+  })
+
+  it('upgrades a portal that sends its theme before mp:init', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    host.toast('info', 'early')
+    env.deliver({ type: 'mp:theme', theme: theme() }, PORTAL)
+    expect(lastOf(env, 'mp:ready')?.origin).toBe(PORTAL)
+    expect(lastOf(env, 'mp:toast')).toBeUndefined()
+    env.deliver(initV2(), PORTAL)
+    expect(host.bridgeVersion).toBe(2)
+    expect(lastOf(env, 'mp:toast')?.message).toEqual({
+      type: 'mp:toast',
+      level: 'info',
+      message: 'early',
+    })
+  })
+
+  it('reports the location as mp:location to v2 and as mp:navigate to v1', () => {
+    const v2 = fake({ ancestor: PORTAL })
+    connectHost({ window: v2.window }).reportLocation('/orders?tab=open')
+    v2.deliver(initV2(), PORTAL)
+    expect(lastOf(v2, 'mp:location')?.message).toEqual({
+      type: 'mp:location',
+      path: '/orders?tab=open',
+    })
+
+    const v1 = fake()
+    connectHost({ window: v1.window }).reportLocation('/orders')
+    v1.deliver(init())
+    expect(lastOf(v1, 'mp:navigate')?.message).toEqual({ type: 'mp:navigate', path: '/orders' })
+    expect(lastOf(v1, 'mp:location')).toBeUndefined()
+  })
+
+  it('refuses a path that fails the rule loudly', async () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2(), PORTAL)
+    for (const bad of [
+      'orders',
+      '/a/../admin',
+      '/a/%2e%2e/admin',
+      '/a//b',
+      '/a\\b',
+      `/${'x'.repeat(1000)}`,
+    ]) {
+      expect(() => host.reportLocation(bad)).toThrow(TypeError)
+      await expect(host.openInNewTab(bad)).rejects.toThrow(TypeError)
+    }
+    expect(env.posted.some((p) => p.message.type === 'mp:open-tab')).toBe(false)
+    expect(env.posted.some((p) => p.message.type === 'mp:location')).toBe(false)
+  })
+
+  it('follows history changes with trackLocation, without the fragment', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2(), PORTAL)
+    const stop = host.trackLocation()
+    expect(lastOf(env, 'mp:location')?.message.path).toBe('/orders')
+    env.window.history.pushState(null, '', '/orders/o1?x=1#secret')
+    expect(lastOf(env, 'mp:location')?.message.path).toBe('/orders/o1?x=1')
+    env.window.history.replaceState(null, '', '/orders/o1?x=1')
+    const count = env.posted.filter((p) => p.message.type === 'mp:location').length
+    expect(count).toBe(2)
+    stop()
+    env.window.history.pushState(null, '', '/customers')
+    expect(env.posted.filter((p) => p.message.type === 'mp:location').length).toBe(2)
+  })
+
+  it('hands mp:go to onGo and ignores an unsafe path', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    const paths: string[] = []
+    host.onGo((path) => paths.push(path))
+    env.deliver({ type: 'mp:go', path: '/customers' }, PORTAL)
+    env.deliver(initV2(), PORTAL)
+    env.deliver({ type: 'mp:go', path: '/customers' }, PORTAL)
+    env.deliver({ type: 'mp:go', path: '//evil.example' }, PORTAL)
+    env.deliver({ type: 'mp:go', path: '/x' }, 'https://evil.example')
+    expect(paths).toEqual(['/customers'])
+  })
+
+  it('merges mp:visibility with the tab visibility', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    const seen: boolean[] = []
+    host.onVisibility((visible) => seen.push(visible))
+    env.deliver({ type: 'mp:theme', theme: theme() }, PORTAL)
+    env.deliver({ type: 'mp:visibility', visible: false }, PORTAL)
+    expect(host.visible).toBe(false)
+    env.deliver({ type: 'mp:visibility', visible: true }, PORTAL)
+    env.setDocumentVisibility('hidden')
+    expect(host.visible).toBe(false)
+    env.setDocumentVisibility('visible')
+    env.deliver({ type: 'mp:visibility', visible: 'no' }, PORTAL)
+    expect(seen).toEqual([false, true, false, true])
+  })
+
+  it('opens a new tab through the host and returns its answer', async () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2(), PORTAL)
+    const result = host.openInNewTab()
+    const request = lastOf(env, 'mp:open-tab')?.message as Record<string, unknown>
+    expect(request.path).toBe('/orders')
+    expect(typeof request.id).toBe('string')
+    env.deliver(
+      { type: 'mp:open-tab:result', id: request.id, result: 'opened' },
+      'https://evil.example',
+    )
+    env.deliver({ type: 'mp:open-tab:result', id: request.id, result: 'blocked' }, PORTAL)
+    expect(await result).toBe('blocked')
+    expect(env.opened).toEqual([])
+  })
+
+  it('answers unsupported for a new tab without a frame', async () => {
+    const env = fake({ framed: false })
+    const host = connectHost({ window: env.window })
+    expect(await host.openInNewTab('/scan')).toBe('unsupported')
+  })
+
+  it('asks the host for notifications and returns its answer', async () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    env.deliver(initV2(), PORTAL)
+    const result = host.requestNotifications({ category: 'reward' })
+    const request = lastOf(env, 'mp:notifications')?.message as Record<string, unknown>
+    expect(request).toMatchObject({ type: 'mp:notifications', category: 'reward' })
+    env.deliver(
+      { type: 'mp:notifications:result', id: request.id, result: 'needs_install' },
+      PORTAL,
+    )
+    expect(await result).toBe('needs_install')
+    await expect(host.requestNotifications({ category: 'Reward!' })).rejects.toThrow(TypeError)
+  })
+
+  it('opens the opt-in page in a tab where the host cannot ask', async () => {
+    const env = fake({ framed: false })
+    const host = connectHost({ window: env.window })
+    const optInUrl = 'https://site.example/account/tr/notifications/enable?app=a1&category=reward'
+    expect(await host.requestNotifications({ category: 'reward', optInUrl })).toBe('unsupported')
+    expect(env.opened).toEqual([{ url: optInUrl, target: '_blank', features: 'noopener' }])
+    await expect(
+      host.requestNotifications({ category: 'reward', optInUrl: 'http://site.example/x' }),
+    ).rejects.toThrow(TypeError)
+  })
+
+  it('opens an external https page itself with noopener, and refuses anything else', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    host.openExternal('https://pay.example/l/abc')
+    expect(env.opened).toEqual([
+      { url: 'https://pay.example/l/abc', target: '_blank', features: 'noopener' },
+    ])
+    expect(() => host.openExternal('http://pay.example/l/abc')).toThrow(TypeError)
+    expect(() => host.openExternal('javascript:alert(1)')).toThrow(TypeError)
+    expect(() => host.openExternal('/pay/abc')).toThrow(TypeError)
+    expect(env.posted.map((p) => p.message.type)).toEqual(['mp:ready'])
+  })
+
+  it('passes mp:viewport to onViewport', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    const seen: unknown[] = []
+    host.onViewport((viewport) => seen.push(viewport))
+    env.deliver(initV2(), PORTAL)
+    env.deliver({ type: 'mp:viewport', height: 640, keyboard: true }, PORTAL)
+    env.deliver({ type: 'mp:viewport', height: -1, keyboard: false }, PORTAL)
+    expect(seen).toEqual([{ height: 640, keyboard: true }])
+    expect(host.viewport).toEqual({ height: 640, keyboard: true })
+  })
+
+  it('reads the extra theme keys a portal sends', () => {
+    const env = fake({ ancestor: PORTAL })
+    const host = connectHost({ window: env.window })
+    host.applyTheme()
+    env.deliver(
+      initV2({ theme: theme({ secondary: 'rgb(1 2 3)', cardForeground: 'rgb(4 5 6)' }) }),
+      PORTAL,
+    )
+    expect(env.root.properties.get('--secondary')).toBe('1 2 3')
+    expect(env.root.properties.get('--card-foreground')).toBe('4 5 6')
   })
 })

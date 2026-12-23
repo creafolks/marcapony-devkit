@@ -35,7 +35,9 @@ import {
   sortLibraryFiles,
   type LibraryFilePayload,
 } from './library.js'
+import { browserFeaturesProblems } from './browser-features.js'
 import { dashboardProblems } from './dashboard.js'
+import { notificationsProblems } from './notifications.js'
 import { eventActionProblems } from './events-actions.js'
 import { settingsProblems } from './settings.js'
 import {
@@ -174,6 +176,8 @@ export async function runDeployDetailed(options: DeployOptions): Promise<DeployR
   refuseInvalidLibraryItems(config)
   refuseInvalidSettings(config)
   refuseInvalidReservationInvites(config)
+  refuseInvalidBrowserFeatures(config)
+  refuseInvalidNotifications(config)
   const scopesProblem = apiScopesProblem(config)
   if (scopesProblem) {
     throw new CliError(`${CONFIG_FILE} has a problem: ${scopesProblem}`, {
@@ -592,6 +596,26 @@ function refuseInvalidDashboard(config: MarcaponyConfig): void {
   if (problems.length === 0) return
   throw new CliError(
     `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with the dashboard placement:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `browserFeatures` is reported before the build, with the reason for a refused feature. */
+function refuseInvalidBrowserFeatures(config: MarcaponyConfig): void {
+  const problems = browserFeaturesProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with browserFeatures:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
+    { code: 'validation_failed' },
+  )
+}
+
+/** A mistake in `notifications` is reported before the build too. */
+function refuseInvalidNotifications(config: MarcaponyConfig): void {
+  const problems = notificationsProblems(config)
+  if (problems.length === 0) return
+  throw new CliError(
+    `${CONFIG_FILE} has ${problems.length === 1 ? 'a problem' : 'problems'} with notifications:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`,
     { code: 'validation_failed' },
   )
 }

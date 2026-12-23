@@ -1,6 +1,7 @@
 import {
   errorFromResponse,
   EVENT_QUOTA_CODE,
+  NOTIFICATION_QUOTA_CODE,
   isPermanentPersonaError,
   MarcaponyError,
   RateLimitError,
@@ -29,6 +30,12 @@ export interface RequestArgs {
   timeoutMs?: number
   /** False sends the request exactly once, whatever the method or key. */
   retry?: boolean
+  /**
+   * The body makes a retry safe (it carries its own idempotency key), so a
+   * failed attempt is retried like a GET, without an `Idempotency-Key`
+   * header: the server does not replay a stored answer for it.
+   */
+  retrySafe?: boolean
   /** Cancels the request from the caller's side. */
   signal?: AbortSignal
 }
@@ -64,7 +71,8 @@ export class Transport {
     const url = this.url(args)
     const init = this.init(args)
     const retryable =
-      args.retry !== false && (args.method === 'GET' || Boolean(args.idempotencyKey))
+      args.retry !== false &&
+      (args.method === 'GET' || Boolean(args.idempotencyKey) || args.retrySafe === true)
     const attempts = retryable ? this.options.maxRetries + 1 : 1
 
     let lastError: unknown = null
@@ -300,7 +308,9 @@ function classifyResponse(
   if (response.status !== 429 && response.status < 500) return { kind: 'fail', error }
   if (isPermanentPersonaError(error)) return { kind: 'fail', error }
   // A day's quota does not come back within a retry.
-  if (error.code === EVENT_QUOTA_CODE) return { kind: 'fail', error }
+  if (error.code === EVENT_QUOTA_CODE || error.code === NOTIFICATION_QUOTA_CODE) {
+    return { kind: 'fail', error }
+  }
   // Honoring a Retry-After beyond the cap would stall the caller far past its
   // own timeout; hand the decision back instead.
   if (

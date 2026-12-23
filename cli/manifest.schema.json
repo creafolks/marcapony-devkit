@@ -113,6 +113,77 @@
       "type": "boolean",
       "description": "The app is the page a reservation invite link opens: it reads `#invite=<token>` from the address and calls `reservationInvites.get` and `book`."
     },
+    "browserFeatures": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "description": "The browser features the app's frame may use in the customer portal and the dashboard, as names or { feature, reason }. fullscreen, clipboard-write, web-share and screen-wake-lock are given at deploy; camera, microphone, geolocation, display-capture, clipboard-read, payment, publickey-credentials-get and storage-access wait for the business owner's approval on the app's page, and the browser's own prompt then names the business's site. notifications cannot be given to a frame (use host.requestNotifications() and the notifications field), and hardware (usb, serial, hid, bluetooth, midi) is not offered. A version that leaves the field out gets no browser features, the camera included: a portal app that uses the camera today declares \"camera\" (granted again without a new approval). The platform checks the list.",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/browserFeature" },
+          {
+            "type": "object",
+            "required": ["feature"],
+            "additionalProperties": false,
+            "properties": {
+              "feature": { "$ref": "#/$defs/browserFeature" },
+              "reason": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Why the app needs it, in the app's own words. Shown to the owner when approving it and on the Hub install sheet.",
+                "properties": {
+                  "tr": { "type": "string", "maxLength": 200 },
+                  "en": { "type": "string", "maxLength": 200 }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "notifications": {
+      "type": "object",
+      "required": ["categories"],
+      "additionalProperties": false,
+      "description": "The notifications the app sends its customers with mp.notifications.send. Needs \"dataAccess\": \"customer\" and the notifications:send scope in apiScopes, which the business owner approves. Each category is a switch the customer has in the portal.",
+      "properties": {
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{1,31}$",
+                "description": "The id the server sends with, such as reward."
+              },
+              "label": {
+                "type": "object",
+                "required": ["tr"],
+                "additionalProperties": false,
+                "description": "The name the customer sees next to the switch in the portal.",
+                "properties": {
+                  "tr": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "en": { "type": "string", "minLength": 1, "maxLength": 60 }
+                }
+              },
+              "kind": {
+                "enum": ["transactional"],
+                "description": "Only transactional notifications, about something the customer did or has with the business (a reward, a booking, an order). Marketing notifications are not offered."
+              },
+              "emailFallback": {
+                "type": "boolean",
+                "description": "Send one e-mail instead when the customer has no working push subscription and has not opened the inbox row within two hours."
+              }
+            }
+          }
+        }
+      }
+    },
     "permissions": {
       "type": "array",
       "items": {
@@ -666,6 +737,23 @@
     }
   ],
   "$defs": {
+    "browserFeature": {
+      "type": "string",
+      "enum": [
+        "fullscreen",
+        "clipboard-write",
+        "web-share",
+        "screen-wake-lock",
+        "camera",
+        "microphone",
+        "geolocation",
+        "display-capture",
+        "clipboard-read",
+        "payment",
+        "publickey-credentials-get",
+        "storage-access"
+      ]
+    },
     "localizedText": {
       "type": "object",
       "required": ["tr"],

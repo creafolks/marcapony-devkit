@@ -109,6 +109,33 @@ export interface MarcaponyConfig {
    */
   reservationInvites?: boolean
   /**
+   * The browser features the app's frame may use in the portal and the
+   * dashboard, as names or `{ feature, reason: { tr, en } }` with a short
+   * reason the owner reads; at most 12. `fullscreen`, `clipboard-write`,
+   * `web-share` and `screen-wake-lock` are given at deploy; `camera`,
+   * `microphone`, `geolocation`, `display-capture`, `clipboard-read`,
+   * `payment`, `publickey-credentials-get` and `storage-access` wait for the
+   * business owner's approval on the app's page. `notifications` and
+   * hardware (`usb`, `serial`, `hid`, `bluetooth`, `midi`) are refused.
+   * Version 2.
+   */
+  browserFeatures?: Array<string | { feature: string; reason?: { tr?: string; en?: string } }>
+  /**
+   * The notifications the app sends its customers with
+   * `mp.notifications.send`: 1 to 10 categories, each a switch the customer
+   * has in the portal. Only `kind: "transactional"`. Needs
+   * `"dataAccess": "customer"` and the `notifications:send` scope in
+   * `apiScopes`. Version 2.
+   */
+  notifications?: {
+    categories: Array<{
+      id: string
+      label: { tr: string; en?: string }
+      kind: 'transactional'
+      emailFallback?: boolean
+    }>
+  }
+  /**
    * The permissions the app offers; the owner picks who gets which in the
    * dashboard. `grants` names platform permissions (customer apps:
    * `reservations.own.read`, `reservations.own.create`, `reservations.own.cancel`,

@@ -37,9 +37,10 @@ page always opens. Keep that rule for the parts you add.
 4. Test sign-in flows on the deployed app: locally nobody is signed in, so
    `/api/home` answers 401.
 
-The app follows the portal's look on its own: `src/ui/portal-theme.ts` receives
-the portal's colours, radius and font (light or dark) and `src/ui/styles.css`
-reads them as CSS variables. Style with those variables, not fixed colours, and
+The app follows the portal's look on its own: `src/ui/main.tsx` calls
+`connectHost()` from `marcapony-sdk/host`, whose `applyTheme()` writes the
+portal's colours, radius and font (light or dark) to the CSS variables
+`src/ui/styles.css` uses. Style with those variables, not fixed colours, and
 leave the screen without an outer card or border: the portal shows the app full
 width, with no frame around it.
 

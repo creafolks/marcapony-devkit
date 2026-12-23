@@ -170,13 +170,15 @@ An app with `"placement": "dashboard"` in `marcapony.json` is used by your
 account's team inside the Marcapony dashboard. It has no public address and
 works with team data. The SDK has two browser pieces for it.
 
-`marcapony-sdk/host` talks to the dashboard around the app:
+`marcapony-sdk/host` talks to the page that frames the app: the dashboard
+for a team app, the customer portal for a portal app.
 
 ```ts
 import { connectHost } from 'marcapony-sdk/host'
 
 const host = connectHost()
-host.applyTheme() // follows the dashboard's light or dark choice
+host.applyTheme() // follows the host's theme and its light or dark choice
+host.trackLocation() // the host's address follows the app's path
 host.setTitle('Orders')
 
 if (await host.confirm({ title: 'Delete order?', body: 'This cannot be undone.', destructive: true })) {
@@ -186,23 +188,99 @@ if (await host.confirm({ title: 'Delete order?', body: 'This cannot be undone.',
 
 | Call                                          | What it does                                                                              |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `host.surface`, `host.theme`, `host.locale`   | Where the app is shown (`'dashboard'`, `'portal'` or `'standalone'`), `'light'` or `'dark'`, `'tr'` or `'en'` |
+| `host.surface`, `host.theme`, `host.locale`   | Where the app is shown (`'dashboard'`, `'portal'`, `'site'` or `'standalone'`), `'light'` or `'dark'`, `'tr'` or `'en'` |
 | `host.onChange(callback)`                     | Runs when one of those changes; returns a function that stops listening                   |
-| `host.applyTheme(element?)`                   | Writes the dashboard's theme onto CSS variables and toggles the `dark` class on the element (the page root by default); it keeps following changes |
-| `host.setTitle(title)`                        | The title the dashboard shows for the app                                                 |
-| `host.navigate(path)`                         | Moves the dashboard to that path of the app, so reload and back keep working              |
-| `host.toast(level, message)`                  | A toast in the dashboard (`'info'`, `'success'` or `'error'`)                             |
-| `host.confirm({ title, body, confirmLabel?, destructive? })` | The dashboard's own dialog; resolves `true` or `false`                     |
+| `host.bridgeVersion`, `host.capabilities()`   | The bridge version the host speaks (0 without a host) and what it can do: `'toast'`, `'confirm'`, `'open'`, `'open-tab'`, `'notifications'`, `'go'`, `'viewport'` |
+| `host.applyTheme(element?)`                   | Writes the host's theme onto CSS variables and toggles the `dark` class on the element (the page root by default); it keeps following changes |
+| `host.visible`, `host.onVisibility(callback)` | Whether the app is on screen. The portal keeps recently used apps loaded in hidden frames, which get no `visibilitychange`: release the camera or pause media on `false`, refresh on `true` |
+| `host.setTitle(title)`                        | The title the host shows for the app                                                      |
+| `host.trackLocation()`                        | Reports the app's path (pathname and query, never the fragment) now and after every history change, so reload, back and a shared link keep the page; returns a function that stops it |
+| `host.reportLocation(path)`                   | Reports one path yourself. Throws a `TypeError` for a path that fails the path rule        |
+| `host.onGo(callback)`                         | The host asks the app to move to a path (a menu link, a new `?p=`): navigate with your router instead of a reload |
+| `host.navigate(path)`                         | The version 1 name of `reportLocation`; it logs and drops a bad path instead of throwing  |
+| `host.toast(level, message)`                  | A toast in the host (`'info'`, `'success'` or `'error'`)                                  |
+| `host.confirm({ title, body, confirmLabel?, destructive? })` | The host's own dialog; resolves `true` or `false`                          |
 | `host.open({ kind, id })`                     | Opens a `'customer'`, `'order'`, `'reservation'` or `'product'` on its dashboard page     |
-| `host.askMarco(prompt)`                       | Puts a prompt in Marco's message box; the person still sends it                           |
+| `host.openInNewTab(path?)`                    | Opens a path of the app (the current one by default) in a tab of its own, through the host; resolves `'opened'`, `'blocked'` or `'unsupported'` |
+| `host.openExternal(url)`                      | Opens an `https` page outside the app (a payment link) in a new tab with `noopener`       |
+| `host.requestNotifications({ category })`     | Asks the customer to turn on notifications of one of the app's categories (see below)     |
+| `host.viewport`, `host.onViewport(callback)`  | The visible height the frame gets and whether a keyboard is open, for a bar fixed to the bottom |
+| `host.askMarco(prompt)`                       | Puts a prompt in Marco's message box; the person still sends it (dashboard only)          |
 | `host.reportIdentity(signedIn)`               | Tells the dashboard the app has no identity, so it can offer to open the app in its own tab |
 
-Outside the dashboard (the app opened on its own, or in a test) there is no
-host: every call does nothing and `confirm` uses the browser's own dialog.
-Inside the customer portal `confirm` resolves `false` at once, because a framed
-page cannot open the browser's dialog: draw your own dialog there. The
-dashboard is trusted only from its own origins, and messages the app sends go
-to the page that framed it, never to every origin.
+Outside a frame (the app opened on its own, or in a test) there is no host:
+every call does nothing and `confirm` uses the browser's own dialog. Inside a
+frame a call reaches the host only when the host lists it in
+`capabilities()`. Where it cannot ask, `confirm` resolves `false` at once,
+because a framed page cannot open the browser's dialog: draw your own dialog
+there. The dashboard is trusted only from its own origins, and messages the
+app sends go to the page that framed it, never to every origin.
+
+Call `openInNewTab`, `openExternal` and `requestNotifications` from a click:
+the browser lets a new tab or a permission prompt through only right after
+the person did something. When the browser still blocks the tab, the host
+answers `'blocked'` and shows its own button for it. A tab has its own
+cookies, so the host starts the app there with a new sign-in of the same
+person. A payment opened with `openExternal` has no way back to the frame:
+check the payment on your server when `onVisibility` says the app is visible
+again.
+
+Paths follow one rule, the same in the SDK and in every host
+(`isSafeAppPath` and `appPathProblem` in `marcapony-sdk/host-protocol`): a
+path starts with `/`, has at most 1,000 characters, no `//` anywhere (a
+query included: encode an address you carry in one), no backslash and no
+control character, and its path part has no `.` or `..` segment and no
+`%2e`, `%2f` or `%5c`. Never put a secret in a reported path: the host
+shows it in its address bar.
+
+### Notifications from the browser
+
+A framed app can never ask the browser for notification permission, so the
+portal asks for it:
+
+```ts
+const result = await host.requestNotifications({ category: 'reward' })
+// 'granted' | 'denied' | 'unsupported' | 'needs_install'
+```
+
+The portal shows its own card with the app's name and the category's label,
+then the browser's prompt. `'needs_install'` means the customer is on an
+iPhone or iPad in a browser tab, where notifications work only after the
+portal is added to the Home Screen; the portal's card explains that.
+`'unsupported'` means the browser has no notifications, or the host cannot
+ask (outside the portal). Pass `optInUrl`, the portal's notification page,
+to open it in a new tab there. The category must be declared in
+`marcapony.json`; the server sends with `mp.notifications.send()`.
+
+### The protocol
+
+`marcapony-sdk/host-protocol` holds the messages, with no dependencies, so a
+host and an app agree on them. `connectHost()` speaks it for you.
+
+| Direction | Type | Payload |
+|---|---|---|
+| app → host | `mp:ready` | `{ bridge?: 2 }` (no field = version 1) |
+| host → app | `mp:init` | `{ surface: 'portal' \| 'panel' \| 'site', bridgeVersion: 2, theme, locale, path, visible, capabilities }` |
+| host → app | `mp:theme` | `{ theme: { appearance, colors, radius?, fontFamily? } }`, colours as `rgb(r g b)` |
+| host → app | `mp:locale` | `{ locale }` |
+| host → app | `mp:visibility` | `{ visible: boolean }` |
+| app → host | `mp:location` | `{ path }`, relative to the app (`mp:navigate` is the version 1 name) |
+| host → app | `mp:go` | `{ path }` |
+| app → host | `mp:title` | `{ title }` |
+| app → host | `mp:open-tab` | `{ id, path }` |
+| host → app | `mp:open-tab:result` | `{ id, result: 'opened' \| 'blocked' \| 'unsupported' }` |
+| app → host | `mp:notifications` | `{ id, category }` |
+| host → app | `mp:notifications:result` | `{ id, result: 'granted' \| 'denied' \| 'unsupported' \| 'needs_install' }` |
+| host → app | `mp:viewport` | `{ height, keyboard: boolean }` |
+| app → host | `mp:toast` | `{ level, message }` |
+| app → host, host → app | `mp:confirm`, `mp:confirm:result` | `{ id, title, body, confirmLabel?, destructive? }`, `{ id, ok }` |
+| app → host | `mp:open` | `{ target: { kind, id } }` |
+| app → host | `mp:marco`, `mp:identity`, `mp:error` | `{ prompt }`, `{ signedIn }`, `{ message }` (dashboard only) |
+
+A host that speaks version 1 answers the greeting with `mp:init` version 1
+(the dashboard) or only with `mp:theme` and `mp:visibility` (the portal). The
+SDK then keeps the version 1 behaviour: in such a portal only the title and
+the location reach the host. Unknown types are ignored on both sides.
 
 `marcapony-sdk/ui.css` is the style kit: plain CSS with the dashboard's theme
 tokens as defaults and the classes `mp-page`, `mp-title`, `mp-section-title`,
@@ -986,6 +1064,50 @@ Errors come back as `{ code, error }` with the API's status.
 You are the data controller for your players: the end-user ids you pass or the
 handler's cookie creates, and everything players type. Say so in your privacy
 notice, and do not put personal data in `endUser` or `metadata`.
+
+## Notifications
+
+An app that works with its customers (`"dataAccess": "customer"`) can notify
+one of them: a row in the customer's portal inbox, and a push to the devices
+where they turned notifications on for the app and the category.
+
+```ts
+const sent = await mp.notifications.send({
+  customer: customerId, // customers.id, as in customer events
+  category: 'reward',
+  title: 'Your reward is ready',
+  body: 'Your next coffee is on us.',
+  path: '/rewards',
+  idempotencyKey: `reward-${stampCardId}`,
+})
+// { id, status: 'queued' } or, in test mode, { id, status: 'simulated' }
+```
+
+- Declare the categories under `notifications` in `marcapony.json` and the
+  `notifications:send` scope in `apiScopes`; the owner approves the scope on
+  the app's page. Only transactional notifications about the customer's own
+  dealings with the business (a reward, a booking, an order).
+- `title` has at most 60 characters, `body` at most 160, `path` is a path of
+  the app (the path rule of `marcapony-sdk/host-protocol`), `tag` (at most 32
+  of `A-Z a-z 0-9 _ -`) lets a newer notification replace an undelivered one,
+  and `idempotencyKey` (at most 100 characters) makes a retried call send
+  once. The key travels in the body only, so a refused send (the scope still
+  waiting for the owner, no portal account yet, the day's quota) can be tried
+  again with the same key once the cause is gone: the platform answers it
+  afresh. An input that cannot be valid throws a `TypeError` before any
+  request. Keep personal data out of the text: it shows on a lock screen.
+- Errors: `ValidationError` (400 `invalid_*`), `InsufficientScopeError` (403
+  `scope_missing`; `ScopePendingError` while the owner has not approved it),
+  `NotificationCategoryError` (403 `category_unknown`), `NotFoundError` (404
+  `customer_not_found`), `NoPortalUserError` (409 `no_portal_user`: the
+  customer has no portal account) and `RateLimitError` (429
+  `quota_exceeded`, never retried). The platform allows 1,000 sends a day per
+  app, 5 per customer per app and 20 per customer across apps.
+- Test traffic reaches nobody: the send is checked and logged and answers
+  `status: 'simulated'`.
+- Server only, like `events`: it is on the client from `createClient`, never
+  on `forRequest()`.
+- Needs a platform release that is not live yet.
 
 ## Events and actions
 

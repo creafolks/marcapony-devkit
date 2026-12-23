@@ -94,6 +94,16 @@ export class InviteExpiredError extends MarcaponyError {}
  */
 export class CollectionFullError extends MarcaponyError {}
 export class ServerError extends MarcaponyError {}
+/**
+ * The app sent a notification in a category its live version does not
+ * declare under `notifications.categories` (`category_unknown`, status 403).
+ */
+export class NotificationCategoryError extends PermissionDeniedError {}
+/**
+ * The customer has no portal account, so there is nowhere to notify them
+ * (`no_portal_user`, status 409). Nothing was sent.
+ */
+export class NoPortalUserError extends ConflictError {}
 
 /**
  * A library item version that did not compile (`compile_failed`, status
@@ -204,6 +214,8 @@ const ERROR_BY_CODE: Record<
   persona_unavailable: PersonaUnavailableError,
   feature_paused: PersonaUnavailableError,
   verification_required: VerificationRequiredError,
+  category_unknown: NotificationCategoryError,
+  no_portal_user: NoPortalUserError,
   ...Object.fromEntries(PERSONA_LIMIT_CODES.map((code) => [code, PersonaLimitError])),
 }
 
@@ -229,6 +241,13 @@ const CODE_BY_STATUS: Record<number, string> = {
  * the next day.
  */
 export const EVENT_QUOTA_CODE = 'event_quota'
+
+/**
+ * A notification quota was used up (`quota_exceeded`, status 429): the app's
+ * sends for the day, or a customer's. Raised as a `RateLimitError` and never
+ * retried: the count starts again the next day.
+ */
+export const NOTIFICATION_QUOTA_CODE = 'quota_exceeded'
 
 /** The `/ext/v1` error envelope. */
 interface ErrorBody {
@@ -260,7 +279,7 @@ export function errorFromResponse(
   const prefix = request ? `${request.method} ${request.path} → ${status} ${code}: ` : ''
   const message = `${prefix}${serverMessage}${fieldsSuffix}`
 
-  if (code === 'rate_limited' || code === EVENT_QUOTA_CODE) {
+  if (code === 'rate_limited' || code === EVENT_QUOTA_CODE || code === NOTIFICATION_QUOTA_CODE) {
     // A negative or non-numeric Retry-After (HTTP-date form, a broken proxy)
     // must not become a negative sleep — fall back to exponential backoff.
     const parsed = retryAfterHeader === null ? NaN : Number(retryAfterHeader)
@@ -271,7 +290,7 @@ export function errorFromResponse(
     )
   }
 
-  if (code === 'insufficient_scope') {
+  if (code === 'insufficient_scope' || code === 'scope_missing') {
     const details = body?.error?.details
     const ScopeErrorClass = details?.pending === true ? ScopePendingError : InsufficientScopeError
     return new ScopeErrorClass(
@@ -283,7 +302,10 @@ export function errorFromResponse(
     )
   }
 
-  const ErrorClass = ERROR_BY_CODE[code] ?? MarcaponyError
+  // `invalid_<field>` codes name the field that failed a check.
+  const ErrorClass =
+    ERROR_BY_CODE[code] ??
+    (code.startsWith('invalid_') && status === 400 ? ValidationError : MarcaponyError)
   return withDetails(new ErrorClass(status, code, message, fields), body?.error?.details)
 }
 

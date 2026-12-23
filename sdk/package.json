@@ -1,6 +1,6 @@
 {
   "name": "marcapony-sdk",
-  "version": "0.30.1",
+  "version": "0.31.0",
   "description": "Official client for the Marcapony external API (/ext/v1)",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE.md",
@@ -29,6 +29,10 @@
     "./host": {
       "types": "./dist/host.d.ts",
       "import": "./dist/host.js"
+    },
+    "./host-protocol": {
+      "types": "./dist/host-protocol.d.ts",
+      "import": "./dist/host-protocol.js"
     },
     "./ui.css": "./styles/ui.css"
   },

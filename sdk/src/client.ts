@@ -25,6 +25,7 @@ import {
 import { customersResource, type CustomersResource } from './resources/customers.js'
 import { eventsResource, type EventsResource } from './resources/events.js'
 import { libraryItemsResource, type LibraryItemsResource } from './resources/library-items.js'
+import { notificationsResource, type NotificationsResource } from './resources/notifications.js'
 import {
   formSubmissionsResource,
   type FormSubmissionsResource,
@@ -141,6 +142,13 @@ export interface MarcaponyClient {
    */
   events: EventsResource
   /**
+   * Notifies one of the business's customers in their portal inbox and on
+   * their devices (`notifications` in marcapony.json, scope
+   * `notifications:send`). Not on `forRequest()`: a notification comes from
+   * the app's server, never from a signed-in person.
+   */
+  notifications: NotificationsResource
+  /**
    * The app's business library items that it writes per account
    * (`libraryItems` in marcapony.json without `component`). Server only,
    * with the `library:write` permission.
@@ -248,6 +256,7 @@ function buildClient(parts: ClientParts): MarcaponyClient {
     media: mediaResource(t),
     personas: personasResource(t),
     events: eventsResource(t),
+    notifications: notificationsResource(t),
     libraryItems: libraryItemsResource(t),
     records: recordsResource(t, 'shared'),
   }
