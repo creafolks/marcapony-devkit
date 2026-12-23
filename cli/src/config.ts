@@ -142,7 +142,13 @@ export interface MarcaponyConfig {
    * app name), an icon name and its position. Also editable on the app's page
    * in the dashboard; a deploy that carries it overwrites that.
    */
-  portal?: { title?: string; icon?: string; sortOrder?: number }
+  portal?: {
+    title?: string
+    icon?: string
+    sortOrder?: number
+    /** The server route that answers the app's summary for the portal's home page. */
+    summaryPath?: string
+  }
   /**
    * Replaced by `accounts`; still accepted for a while, with a warning. A
    * portal app always requires sign-in, and a public app with

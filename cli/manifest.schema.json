@@ -134,7 +134,13 @@
       "properties": {
         "title": { "type": "string" },
         "icon": { "type": "string" },
-        "sortOrder": { "type": "number" }
+        "sortOrder": { "type": "number" },
+        "summaryPath": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(/[A-Za-z0-9_-]+)+$",
+          "description": "A server route of a portal app, such as /api/summary, that answers a short summary for the portal's home page: JSON with `title`, `value`, `text` and `path`. The owner adds it to the home page in the dashboard."
+        }
       }
     },
     "signIn": {

@@ -39,8 +39,9 @@ address under `/_marcapony/`:
 | Call                                  | What it does                                           |
 | ------------------------------------- | ------------------------------------------------------ |
 | `auth.me()`                           | Who is signed in, and whether they may use the app     |
-| `auth.options()`                      | Whether a code can be sent, and how new accounts start |
-| `auth.sendCode(email)`                | E-mails a six-digit code and a sign-in link            |
+| `auth.options()`                      | Whether a code can be sent, what the e-mail carries, and how new accounts start |
+| `auth.sendCode(email)`                | E-mails a code, a sign-in link or both, back to this page |
+| `auth.waitForSignIn()`                | Waits until the visitor opens the link in this browser |
 | `auth.verifyCode(email, code)`        | Signs the visitor in, or asks for the sign-up fields   |
 | `signUpSheet({ fields })`             | Asks a new visitor for those fields and creates the account |
 | `auth.signInUrl({ returnTo })`        | The full sign-in page: password, Google, registration  |
