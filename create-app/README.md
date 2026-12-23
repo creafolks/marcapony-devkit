@@ -28,6 +28,7 @@ up and build on it.
 | ----------- | ------------------------------------------------------------------ | --------------- |
 | `blank`     | A starting point that lists your products (the default)            | Your site       |
 | `booking`   | Signed-in customers see, book and cancel their appointments        | Customer portal |
+| `portal-home` | A home page of your own: greets the customer in their language     | Customer portal |
 | `shop`      | Products, a cart and a checkout that sends the buyer to pay        | Your site       |
 | `team-tool` | Your team approves, rejects and completes the day's reservations | Dashboard       |
 | `character` | A character from your business that chats with visitors            | Your site       |

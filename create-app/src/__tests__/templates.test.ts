@@ -223,6 +223,7 @@ describe('the portal templates', () => {
     const read = (name: string) =>
       JSON.parse(readFileSync(join(ROOT, name, 'marcapony.json'), 'utf8')) as TemplateConfig
     expect(read('booking')).toMatchObject({ placement: 'portal', dataAccess: 'customer' })
+    expect(read('portal-home')).toMatchObject({ placement: 'portal', dataAccess: 'customer' })
     expect(read('team-tool')).toMatchObject({ placement: 'portal', dataAccess: 'team' })
     expect(read('shop').placement).toBe('public')
   })
