@@ -86,6 +86,27 @@ export class ConflictError extends MarcaponyError {}
  * customer to request one.
  */
 export class InviteExpiredError extends MarcaponyError {}
+
+/**
+ * The code the customer typed for a booking invite is not the one e-mailed
+ * (`verification_code_invalid`, status 422). `attemptsRemaining` says how
+ * many more tries the code allows; at 0, ask for a new code. Null when the
+ * platform did not say.
+ */
+export class InviteCodeInvalidError extends MarcaponyError {
+  get attemptsRemaining(): number | null {
+    const value = this.details?.attemptsRemaining
+    return typeof value === 'number' && Number.isFinite(value) ? value : null
+  }
+}
+
+/**
+ * The booking invite has no code that can still be checked: it ran out
+ * (`verification_code_expired`, status 410), was tried too many times
+ * (`verification_code_exhausted`, status 409), or none was asked for. Ask for
+ * a new one with `reservationInvites.requestCode()`.
+ */
+export class InviteCodeExpiredError extends MarcaponyError {}
 /**
  * The collection already holds as many records as its `maxRows` allows
  * (`collection_full`): per customer on a customer collection, in all on a
@@ -148,9 +169,13 @@ export class PersonaUnavailableError extends MarcaponyError {}
 export class PersonaLimitError extends MarcaponyError {}
 
 /**
- * The conversation was started with `requireVerification` and needs a fresh
- * bot check: verify the visitor (for example with Turnstile), call
- * `chat.verify()`, then send the message again.
+ * A check has to pass before the call (`verification_required`). On a persona
+ * chat (status 401): the conversation was started with `requireVerification`
+ * and needs a fresh bot check; verify the visitor (for example with
+ * Turnstile), call `chat.verify()`, then send the message again. On a booking
+ * invite (status 403): the business asks for the e-mailed code and the call
+ * carried no valid proof; ask for a code, check it, and book again with the
+ * proof `checkCode()` returned.
  */
 export class VerificationRequiredError extends MarcaponyError {}
 
@@ -198,6 +223,15 @@ const ERROR_BY_CODE: Record<
   slot_taken: ConflictError,
   change_window_closed: ConflictError,
   invite_expired: InviteExpiredError,
+  verification_code_invalid: InviteCodeInvalidError,
+  verification_code_expired: InviteCodeExpiredError,
+  verification_code_exhausted: InviteCodeExpiredError,
+  // The business does not ask for a code, no code can reach this customer,
+  // or the app is in test mode without a test recipient: `code` says which.
+  verification_not_required: ConflictError,
+  verification_unavailable: ConflictError,
+  test_recipients_missing: ConflictError,
+  verification_send_failed: ServerError,
   invalid_identity: UnauthorizedError,
   scoped_route_required: PermissionDeniedError,
   identity_required: PermissionDeniedError,

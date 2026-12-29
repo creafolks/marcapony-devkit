@@ -85,6 +85,7 @@ Every non-2xx response throws a subclass of `MarcaponyError` with `status`,
 `code`, `fields` and `details` (what the platform sent beyond the message, or
 null): `ValidationError`, `InsufficientScopeError`,
 `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `InviteExpiredError`,
+`InviteCodeInvalidError`, `InviteCodeExpiredError`, `VerificationRequiredError`,
 `RateLimitError`,
 `TierLimitError`, `PluginRequiredError`, `UnauthorizedError`, `ServerError`.
 `InsufficientScopeError` also carries `scope`, the scope the key lacks (for
@@ -797,7 +798,8 @@ const invite = await mp.reservationInvites.get(token, { from: '2026-12-07', to: 
 // { status: 'pending', greetingName: 'Ada', businessName: 'Acme', topic: 'Yearly review',
 //   durationMinutes: 30, locale: null, window: { from: '2026-12-07', to: '2026-12-20' },
 //   booking: null,
-//   availability: { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, …, days: […] } }
+//   availability: { timezone: 'Europe/Istanbul', today: '2026-12-07', slotDuration: 30, …, days: […] },
+//   verification: { required: false, sentTo: null } }
 
 const booked = await mp.reservationInvites.book(
   token,
@@ -831,6 +833,50 @@ const booked = await mp.reservationInvites.book(
 - In test mode `book` books nothing and answers with `simulated: true`.
 - It exists on the base client only (`mp.reservationInvites`): the invite,
   not a signed-in person, decides what the page may see.
+
+### E-mail code before booking
+
+A business can ask that whoever opens an invite link proves it reaches the
+customer's e-mail before a time is booked or moved. The invite then answers
+`verification: { required: true, sentTo: 'a•••@a•••.com' }`, and every `book`
+call needs the proof of a code the customer typed:
+
+```ts
+if (invite.verification?.required) {
+  // The customer presses "Send code": a 6-digit code goes to their address.
+  const sent = await mp.reservationInvites.requestCode(token)
+  // { sentTo: 'a•••@a•••.com', expiresInSeconds: 600, resendAfterSeconds: 60 }
+
+  // The customer types it in:
+  const { proof } = await mp.reservationInvites.checkCode(token, code)
+  // Keep the proof on your server with the token; it is valid for 30 minutes.
+
+  await mp.reservationInvites.book(token, { date, time }, { idempotencyKey, proof })
+}
+```
+
+- Show `sentTo` so the customer knows where to look. It is masked; the SDK
+  never sees the address itself, and the code always goes to the address the
+  business has on record, never one typed on your page.
+- One code a minute and five an hour per invite; asking sooner throws
+  `RateLimitError` with `retryAfter`. Use `resendAfterSeconds` for the
+  resend timer. `requestCode` is sent once and never retried.
+- A code is valid for 10 minutes and five tries. A wrong code throws
+  `InviteCodeInvalidError` with `attemptsRemaining`; a code that ran out or
+  was tried too often throws `InviteCodeExpiredError`: ask for a new one.
+- A proof books and moves this invite through this link for 30 minutes. A
+  booking without a valid one throws `VerificationRequiredError` (status
+  403): ask for a new code. The proof is a credential like the token: keep it
+  on your server, for example next to the token in the `HttpOnly` cookie, and
+  never log it.
+- `ConflictError` with code `verification_unavailable` means no code can reach
+  this customer: tell them to contact the business, which has to fix the
+  address. `verification_not_required` means the business does not ask for a
+  code (book without one).
+- In test mode the code goes to the app's test recipients, the team members
+  the owner picks in the app's test mode settings, instead of the customer,
+  and a proof got in test mode only books simulated. Without a test recipient
+  `requestCode` throws `ConflictError` with code `test_recipients_missing`.
 
 ## The business record
 

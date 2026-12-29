@@ -3,12 +3,15 @@ import { createClient, ProductStatus, type Availability } from '../index'
 import {
   ConflictError,
   InsufficientScopeError,
+  InviteCodeExpiredError,
+  InviteCodeInvalidError,
   InviteExpiredError,
   NotFoundError,
   RateLimitError,
   ScopePendingError,
   ServerError,
   ValidationError,
+  VerificationRequiredError,
 } from '../errors'
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -162,6 +165,137 @@ describe('createClient', () => {
       .catch((error: unknown) => error)
     expect(taken).toBeInstanceOf(ConflictError)
     expect((taken as ConflictError).code).toBe('slot_taken')
+  })
+
+  it('asks for an invite code once, without retrying, with the token in a header', async () => {
+    const sent = { sentTo: 'a•••@a•••.com', expiresInSeconds: 600, resendAfterSeconds: 60 }
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ data: sent }, 202),
+      jsonResponse({ error: { code: 'verification_send_failed', message: 'down' } }, 503),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    expect(await mp.reservationInvites.requestCode(INVITE_TOKEN)).toEqual(sent)
+    expect(calls[0]?.url).toBe('https://x.test/ext/v1/reservation-invites/current/verification')
+    expect(calls[0]?.init.method).toBe('POST')
+    const headers = calls[0]?.init.headers as Record<string, string>
+    expect(headers['x-marcapony-invite-token']).toBe(INVITE_TOKEN)
+    expect(headers['Idempotency-Key']).toBeUndefined()
+    // A failed send is not retried: a retry could e-mail the customer twice.
+    await expect(mp.reservationInvites.requestCode(INVITE_TOKEN)).rejects.toBeInstanceOf(
+      ServerError,
+    )
+    expect(calls).toHaveLength(2)
+  })
+
+  it('maps the code limits and refusals of an invite', async () => {
+    const { fetch } = makeFetch([
+      jsonResponse({ error: { code: 'rate_limited', message: 'slow down' } }, 429, {
+        'Retry-After': '42',
+      }),
+      jsonResponse({ error: { code: 'verification_unavailable', message: 'no address' } }, 409),
+      jsonResponse({ error: { code: 'test_recipients_missing', message: 'none' } }, 409),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch, maxRetries: 0 })
+    const limited = await mp.reservationInvites.requestCode(INVITE_TOKEN).catch((e: unknown) => e)
+    expect(limited).toBeInstanceOf(RateLimitError)
+    expect((limited as RateLimitError).retryAfter).toBe(42)
+    const unavailable = await mp.reservationInvites
+      .requestCode(INVITE_TOKEN)
+      .catch((e: unknown) => e)
+    expect(unavailable).toBeInstanceOf(ConflictError)
+    expect((unavailable as ConflictError).code).toBe('verification_unavailable')
+    const noRecipients = await mp.reservationInvites
+      .requestCode(INVITE_TOKEN)
+      .catch((e: unknown) => e)
+    expect((noRecipients as ConflictError).code).toBe('test_recipients_missing')
+  })
+
+  it('checks an invite code and maps a wrong, used-up or missing code', async () => {
+    const proof = { proof: 'Pq7Zt0p9mB7s1XyW4vN8aR2cE6uH5jLdQfGiOoTzPlM', expiresInSeconds: 1800 }
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ data: proof }),
+      jsonResponse(
+        {
+          error: {
+            code: 'verification_code_invalid',
+            message: 'wrong',
+            fields: [{ field: 'code', message: 'The code is not right' }],
+            details: { attemptsRemaining: 3 },
+          },
+        },
+        422,
+      ),
+      jsonResponse({ error: { code: 'verification_code_exhausted', message: 'used' } }, 409),
+      jsonResponse({ error: { code: 'verification_code_expired', message: 'none' } }, 410),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    expect(await mp.reservationInvites.checkCode(INVITE_TOKEN, '123456')).toEqual(proof)
+    expect(calls[0]?.url).toBe(
+      'https://x.test/ext/v1/reservation-invites/current/verification/check',
+    )
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ code: '123456' })
+    expect(calls[0]?.url).not.toContain('123456')
+
+    const wrong = await mp.reservationInvites
+      .checkCode(INVITE_TOKEN, '000000')
+      .catch((e: unknown) => e)
+    expect(wrong).toBeInstanceOf(InviteCodeInvalidError)
+    expect((wrong as InviteCodeInvalidError).attemptsRemaining).toBe(3)
+    await expect(mp.reservationInvites.checkCode(INVITE_TOKEN, '000000')).rejects.toBeInstanceOf(
+      InviteCodeExpiredError,
+    )
+    await expect(mp.reservationInvites.checkCode(INVITE_TOKEN, '000000')).rejects.toBeInstanceOf(
+      InviteCodeExpiredError,
+    )
+    expect(calls).toHaveLength(4)
+  })
+
+  it('sends the proof with a booking and leaves a malformed one out', async () => {
+    const proof = 'Pq7Zt0p9mB7s1XyW4vN8aR2cE6uH5jLdQfGiOoTzPlM'
+    const booked = {
+      status: 'booked',
+      greetingName: 'Ada',
+      businessName: 'Acme',
+      topic: 'Yearly review',
+      durationMinutes: 30,
+      locale: null,
+      window: { from: '2026-12-07', to: '2026-12-20' },
+      booking: { date: '2026-12-08', time: '10:00', canChange: true },
+      availability: null,
+      verification: { required: true, sentTo: 'a•••@a•••.com' },
+    }
+    const { fetch, calls } = makeFetch([
+      jsonResponse({ data: booked }),
+      jsonResponse({ error: { code: 'verification_required', message: 'code first' } }, 403),
+    ])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    await mp.reservationInvites.book(
+      INVITE_TOKEN,
+      { date: '2026-12-08', time: '10:00' },
+      { idempotencyKey: 'pick-1', proof },
+    )
+    const headers = calls[0]?.init.headers as Record<string, string>
+    expect(headers['x-marcapony-invite-proof']).toBe(proof)
+    expect(headers['x-marcapony-invite-token']).toBe(INVITE_TOKEN)
+    expect(calls[0]?.url).not.toContain(proof)
+
+    const refused = await mp.reservationInvites
+      .book(INVITE_TOKEN, { date: '2026-12-08', time: '10:00' }, { proof: 'not a proof' })
+      .catch((e: unknown) => e)
+    expect(refused).toBeInstanceOf(VerificationRequiredError)
+    expect((refused as VerificationRequiredError).status).toBe(403)
+    const second = calls[1]?.init.headers as Record<string, string>
+    expect(second['x-marcapony-invite-proof']).toBeUndefined()
+  })
+
+  it('answers a malformed token as not found for the code calls, without a request', async () => {
+    const { fetch, calls } = makeFetch([])
+    const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch })
+    await expect(mp.reservationInvites.requestCode('short')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(mp.reservationInvites.checkCode('', '123456')).rejects.toBeInstanceOf(
+      NotFoundError,
+    )
+    expect(calls).toHaveLength(0)
   })
 
   it('reads the business record in one locale', async () => {
