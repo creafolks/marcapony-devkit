@@ -20,6 +20,12 @@ import { runRelease, runReleaseList, runReleaseRetry, runRollback } from './rele
 import { CLI_VERSION } from './client-info.js'
 import { serverCliNoticeSeen, startUpdateCheck } from './update-check.js'
 import { runGitCredential, runRemoteAdd, runRemoteRemove } from './git-remote.js'
+import {
+  runAgencyClients,
+  runAgencyClientsCreate,
+  runAgencyLogin,
+  runAgencyLogout,
+} from './agency.js'
 
 export { runLink } from './link.js'
 export { runClone } from './clone.js'
@@ -42,6 +48,14 @@ export * from './merge.js'
 export * from './config.js'
 export * from './api.js'
 export * from './assets.js'
+export {
+  agencyClientApiRoot,
+  loadAgencyLogin,
+  runAgencyClients,
+  runAgencyClientsCreate,
+  runAgencyLogin,
+  runAgencyLogout,
+} from './agency.js'
 export * from './agents.js'
 export { CLI_VERSION, projectSdkVersion, userAgent, withCliHeaders } from './client-info.js'
 
@@ -73,6 +87,10 @@ Usage
   marcapony app release list [--json]
   marcapony app release retry <number> [--json]
   marcapony app rollback <number> [--yes] [--json]
+  marcapony agency login [--no-browser] [--insecure-file] [--json]
+  marcapony agency logout [--agency <name>] [--json]
+  marcapony agency clients [--agency <name>] [--json]
+  marcapony agency clients create --file <list.csv> [--dry-run] [--yes] [--json]
   marcapony scan [--cwd <dir>] [--json]
   marcapony guide [--cwd <dir>]
   marcapony git-credential <get|store|erase>   (run by git, not by hand)
@@ -151,6 +169,20 @@ Commands
                marcapony' shows the environments' scanned heads.
   app remote remove
                Remove that remote and its credential helper lines.
+  agency login For agency members: approve a code in the dashboard and pick the
+               agency. The login reaches the client accounts you reach there,
+               lasts 30 days and is separate from \`marcapony login\`.
+  agency logout
+               Revoke the agency login and remove it from the keychain.
+  agency clients
+               The client accounts you reach in the agency.
+  agency clients create
+               Open the client accounts of a CSV list with the columns domain,
+               name, locales (tr or tr|en, the default first) and, when your
+               agency may choose them, package and period (monthly or yearly).
+               The whole list is checked before the first account. --dry-run
+               shows the packages and prices and opens nothing. Running the
+               same list again opens nothing twice.
   git-credential
                Git's credential helper, set by app remote add: hands git a
                short-lived password made from your login or the folder's
@@ -167,6 +199,8 @@ Commands
 Options
   --code <code>     Pairing code (link only; prompted when omitted)
   --account <slug>  The business (login, logout, link when logged in to several)
+  --agency <name>   The agency (agency commands, when logged in to several)
+  --file <path>     The list of clients (agency clients create)
   --insecure-file   Keep the login in a file only you can read, for machines
                     without a keychain
   --no-browser      Print the login URL without opening a browser
@@ -359,6 +393,40 @@ async function run(command: string[], flags: Record<string, string | boolean>): 
         account: stringFlag(flags, 'account'),
         log: out,
       })
+      if (json) console.log(JSON.stringify({ ok: true, ...result }))
+      return EXIT.ok
+    }
+    if (namespace === 'agency') {
+      const base = { cliEnv, agency: stringFlag(flags, 'agency'), log: out }
+      const result =
+        action === 'login'
+          ? await runAgencyLogin({
+              cliEnv,
+              log: out,
+              insecureFile: flags['insecure-file'] === true,
+              noBrowser: flags['no-browser'] === true,
+              interactive: process.stdout.isTTY === true,
+              cliVersion: VERSION,
+            })
+          : action === 'logout'
+            ? await runAgencyLogout(base)
+            : action === 'clients' && command[2] === undefined
+              ? await runAgencyClients(base)
+              : action === 'clients' && command[2] === 'create'
+                ? await runAgencyClientsCreate({
+                    ...base,
+                    cwd,
+                    file: stringFlag(flags, 'file'),
+                    dryRun: flags['dry-run'] === true,
+                    yes: flags.yes === true,
+                    confirm: interactive ? askYesNo : undefined,
+                  })
+                : null
+      if (!result) {
+        throw new CliError('Usage: marcapony agency login | logout | clients [create]', {
+          exitCode: EXIT.failed,
+        })
+      }
       if (json) console.log(JSON.stringify({ ok: true, ...result }))
       return EXIT.ok
     }

@@ -43,7 +43,7 @@ export interface LoginResult {
   storage: 'keychain' | 'file'
 }
 
-function openInBrowser(url: string): void {
+export function openInBrowser(url: string): void {
   const command = platform() === 'darwin' ? 'open' : platform() === 'win32' ? 'cmd' : 'xdg-open'
   const args = platform() === 'win32' ? ['/c', 'start', '', url] : [url]
   try {
