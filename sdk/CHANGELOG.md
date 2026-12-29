@@ -26,10 +26,9 @@ minor release may contain breaking changes; each one is listed below.
 
 ### Changed
 
-- `ReservationInvite` has the new `verification` field. A platform that does
-  not send it yet leaves it undefined, so read it as
-  `invite.verification?.required === true` until the platform answers it
-  everywhere.
+- `ReservationInvite` has the new optional `verification` field. A platform
+  that does not send it yet leaves it undefined: read it as
+  `invite.verification?.required === true`.
 
 ## [0.31.0] - 2026-12-23
 

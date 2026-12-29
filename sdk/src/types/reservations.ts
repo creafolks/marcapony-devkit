@@ -199,8 +199,11 @@ export interface ReservationInvite {
    * is over.
    */
   availability: Availability | null
-  /** Whether a booking needs the code e-mailed to the customer first. */
-  verification: ReservationInviteVerification
+  /**
+   * Whether a booking needs the code e-mailed to the customer first. Undefined
+   * from a platform that does not send it yet: treat that as not required.
+   */
+  verification?: ReservationInviteVerification
 }
 
 /**
