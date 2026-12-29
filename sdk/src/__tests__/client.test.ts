@@ -192,10 +192,7 @@ describe('createClient', () => {
       jsonResponse({ error: { code: 'rate_limited', message: 'slow down' } }, 429, {
         'Retry-After': '42',
       }),
-      jsonResponse(
-        { error: { code: 'verification_unavailable', message: 'no address' } },
-        409,
-      ),
+      jsonResponse({ error: { code: 'verification_unavailable', message: 'no address' } }, 409),
       jsonResponse({ error: { code: 'test_recipients_missing', message: 'none' } }, 409),
     ])
     const mp = createClient({ apiKey: KEY, baseUrl: 'https://x.test/ext/v1', fetch, maxRetries: 0 })
