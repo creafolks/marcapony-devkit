@@ -4,6 +4,33 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.32.0] - 2026-12-29
+
+### Added
+
+- E-mail code before an invite is booked. `ReservationInvite.verification`
+  (`{ required, sentTo }`, `sentTo` masked), `mp.reservationInvites.requestCode(token)`
+  (e-mails a 6-digit code, sent once and never retried),
+  `mp.reservationInvites.checkCode(token, code)` (answers a proof valid for 30
+  minutes) and the `proof` option of `mp.reservationInvites.book()`, sent in
+  the `x-marcapony-invite-proof` header (`INVITE_PROOF_HEADER`). Types
+  `ReservationInviteVerification`, `ReservationInviteCodeSent`,
+  `ReservationInviteProof` and `BookReservationInviteOptions`.
+- Errors `InviteCodeInvalidError` (`verification_code_invalid`, with
+  `attemptsRemaining`) and `InviteCodeExpiredError`
+  (`verification_code_expired`, `verification_code_exhausted`). A booking
+  without a valid proof throws `VerificationRequiredError` (status 403).
+  `verification_unavailable`, `verification_not_required` and
+  `test_recipients_missing` are a `ConflictError`, and
+  `verification_send_failed` a `ServerError`.
+
+### Changed
+
+- `ReservationInvite` has the new `verification` field. A platform that does
+  not send it yet leaves it undefined, so read it as
+  `invite.verification?.required === true` until the platform answers it
+  everywhere.
+
 ## [0.31.0] - 2026-12-23
 
 ### Added

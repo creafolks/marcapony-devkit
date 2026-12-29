@@ -1,3 +1,5 @@
+import type { RequestOptions } from './common.js'
+
 export interface Reservation {
   id: string
   customerId: string | null
@@ -197,6 +199,52 @@ export interface ReservationInvite {
    * is over.
    */
   availability: Availability | null
+  /** Whether a booking needs the code e-mailed to the customer first. */
+  verification: ReservationInviteVerification
+}
+
+/**
+ * The business can ask that whoever opens an invite link proves it reaches the
+ * customer's e-mail before a time is booked or moved. While `required` is
+ * true, ask for a code with `reservationInvites.requestCode()`, check what the
+ * customer types with `checkCode()`, and send the proof with `book()`.
+ */
+export interface ReservationInviteVerification {
+  required: boolean
+  /**
+   * The address the code goes to, masked (`f•••@c•••.com`), to show the
+   * customer where to look; never the address itself. Null when no code is
+   * required, or when the customer has no e-mail address on record.
+   */
+  sentTo: string | null
+}
+
+/** The answer of `reservationInvites.requestCode()`: a code is on its way. */
+export interface ReservationInviteCodeSent {
+  /** The masked address the code was sent to. In test mode, the app's test recipients get it instead. */
+  sentTo: string
+  /** Seconds the code stays valid (600). */
+  expiresInSeconds: number
+  /** Seconds before another code can be asked for (60). */
+  resendAfterSeconds: number
+}
+
+/** The answer of `reservationInvites.checkCode()` when the code is right. */
+export interface ReservationInviteProof {
+  /**
+   * Send it with `book()`. It books and moves this invite, through this link,
+   * until it runs out. Treat it like the token: keep it on your server and
+   * never log it. A proof got in test mode only books simulated.
+   */
+  proof: string
+  /** Seconds the proof stays valid (1800). */
+  expiresInSeconds: number
+}
+
+/** Options of `reservationInvites.book()`. */
+export interface BookReservationInviteOptions extends RequestOptions {
+  /** The proof `checkCode()` returned; needed while `verification.required` is true. */
+  proof?: string
 }
 
 export interface BookReservationInviteInput {
