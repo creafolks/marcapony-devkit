@@ -88,6 +88,8 @@ async function call<T>(
   const res = await fetchImpl(url, {
     method: init.method ?? 'GET',
     redirect: 'error',
+    // Without it a lost connection holds up a whole list.
+    signal: AbortSignal.timeout(60_000),
     headers: {
       ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(init.credential ? { Authorization: `Bearer ${init.credential}` } : {}),
