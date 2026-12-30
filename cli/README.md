@@ -39,6 +39,33 @@ Which credential a command uses: `MARCAPONY_API_KEY` from the environment
 first, then your login for a project linked with it, then the deploy key in
 `.env.local`.
 
+### For agencies: `marcapony agency`
+
+```bash
+npx marcapony agency login                                      # approve in the dashboard and pick the agency
+npx marcapony agency clients                                    # the client accounts you reach
+npx marcapony agency clients create --file list.csv --dry-run   # check the list, open nothing
+npx marcapony agency clients create --file list.csv
+npx marcapony agency logout
+```
+
+```csv
+domain,name,package,period,locales
+example.com,Example Bakery,Premium,yearly,tr|en
+```
+
+- The agency login is separate from `marcapony login`, lasts 30 days and
+  reaches only the client accounts you reach in the dashboard. Members who
+  manage the agency's keys can revoke it there.
+- `domain`, `name` and `locales` (the default language first) are required.
+  `domain` identifies the row when a list is run again. It is not connected to
+  the client; do that in the dashboard.
+  `package` and `period` (`monthly` or `yearly`) work when Marcapony enabled
+  opening clients on a package for your agency.
+- Save the list as UTF-8.
+- The whole list is checked before the first account opens. A run that stopped
+  is started again with the same command: a domain is never opened twice.
+
 ### Releases from the terminal
 
 ```bash
