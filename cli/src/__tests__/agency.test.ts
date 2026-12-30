@@ -165,6 +165,27 @@ describe('marcapony agency login and logout', () => {
     })
     expect(revoked).toEqual([`Bearer ${CREDENTIAL}`])
     expect([...secrets.values()]).toEqual([next])
+
+    // A login that moves to another storage leaves nothing behind in the first one.
+    const file = new Map<string, string>()
+    await runAgencyLogin({
+      cliEnv: 'staging',
+      cliVersion: '0.0.0',
+      noBrowser: true,
+      index,
+      store: {
+        kind: 'file',
+        get: async (key) => file.get(key) ?? null,
+        set: async (key, value) => void file.set(key, value),
+        delete: async (key) => void file.delete(key),
+      },
+      storeOf: async () => store,
+      fetchImpl,
+      log,
+      sleep: async () => undefined,
+    })
+    expect(secrets.size).toBe(0)
+    expect([...file.values()]).toEqual([next])
   })
 
   it('keeps the login when the platform cannot be reached', async () => {

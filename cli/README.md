@@ -60,9 +60,9 @@ example.com,Example Bakery,Premium,yearly,tr|en
 - `domain`, `name` and `locales` (the default language first) are required.
   `domain` identifies the row when a list is run again. It is not connected to
   the client; do that in the dashboard.
-- Save the list as UTF-8.
   `package` and `period` (`monthly` or `yearly`) work when Marcapony enabled
   opening clients on a package for your agency.
+- Save the list as UTF-8.
 - The whole list is checked before the first account opens. A run that stopped
   is started again with the same command: a domain is never opened twice.
 

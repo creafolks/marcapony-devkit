@@ -73,7 +73,7 @@ export async function loadAgencyLogin(options: AgencyOptions = {}): Promise<Agen
   return { apiRoot, credential, record }
 }
 
-export interface AgencyLoginOptions extends Omit<AgencyOptions, 'agency' | 'storeOf'> {
+export interface AgencyLoginOptions extends Omit<AgencyOptions, 'agency'> {
   insecureFile?: boolean
   noBrowser?: boolean
   interactive?: boolean
@@ -151,16 +151,20 @@ export async function runAgencyLogin(options: AgencyLoginOptions) {
     const index = options.index ?? new AgencyLoginIndex()
     const key = agencySecretKey(record)
     const previous = index.all().find((item) => agencySecretKey(item) === key)
-    const replaced = previous
-      ? await (previous.storage === store.kind ? store : await agencyStoreOf(previous))?.get(key)
-      : null
+    const previousStore =
+      previous && previous.storage !== store.kind
+        ? await (options.storeOf ?? agencyStoreOf)(previous)
+        : store
+    const replaced = previous ? await previousStore?.get(key) : null
     await store.set(key, grant.credential)
     index.save(record)
+    if (previousStore !== store) await previousStore?.delete(key)
     if (replaced) {
       // Nothing on this machine can use the old login any more, so it ends here too.
-      await revokeAgencyLogin(apiRoot, replaced, fetchImpl).catch(() =>
-        log('The earlier login could not be revoked; it can be revoked in the dashboard.'),
-      )
+      await revokeAgencyLogin(apiRoot, replaced, fetchImpl).catch((err) => {
+        if (err instanceof CliError && err.code === 'login_required') return
+        log('The earlier login could not be revoked; it can be revoked in the dashboard.')
+      })
     }
     log(
       `Logged in as ${grant.user.email ?? grant.user.id} for the agency ${nameOf(grant.agency)}, until ${grant.expiresAt.slice(0, 10)}.`,
