@@ -133,6 +133,40 @@ describe('marcapony agency login and logout', () => {
     }
   })
 
+  it('ends the earlier login when the same agency logs in again', async () => {
+    await login()
+    const revoked: Array<string | null> = []
+    const next = `mpg_${'d'.repeat(43)}`
+    const fetchImpl = (async (url: string, init: RequestInit = {}) => {
+      if (init.method === 'DELETE') {
+        revoked.push(new Headers(init.headers).get('Authorization'))
+        return json(null, 204)
+      }
+      return url.endsWith('/device-codes')
+        ? json({
+            deviceCode: 'device',
+            userCode: 'BCDF-GHJK',
+            verificationUri: 'https://app.example.com/cli/agency',
+            verificationUriComplete: 'https://app.example.com/cli/agency?code=BCDF-GHJK',
+            interval: 1,
+            expiresIn: 60,
+          })
+        : json({ ...granted, credential: next })
+    }) as unknown as typeof fetch
+    await runAgencyLogin({
+      cliEnv: 'staging',
+      cliVersion: '0.0.0',
+      noBrowser: true,
+      index,
+      store,
+      fetchImpl,
+      log,
+      sleep: async () => undefined,
+    })
+    expect(revoked).toEqual([`Bearer ${CREDENTIAL}`])
+    expect([...secrets.values()]).toEqual([next])
+  })
+
   it('keeps the login when the platform cannot be reached', async () => {
     await login()
     const { fetchImpl } = platform({
@@ -301,6 +335,15 @@ describe('marcapony agency clients create', () => {
     const { result, writes } = await run(list)
     await expect(result).rejects.toThrow(message)
     expect(writes()).toEqual([])
+  })
+
+  it('refuses a list that is not UTF-8 before asking the platform anything', async () => {
+    const file = join(dir, 'regional.csv')
+    writeFileSync(file, Buffer.from(`${HEADER}\na.com,G\xf6zde,pro,,tr`, 'latin1'))
+    const { fetchImpl, calls } = platform({})
+    const result = runAgencyClientsCreate({ ...base(fetchImpl), cwd: dir, file, yes: true })
+    await expect(result).rejects.toThrow('not UTF-8')
+    expect(calls).toEqual([])
   })
 
   it('opens nothing when the agency may not choose packages', async () => {

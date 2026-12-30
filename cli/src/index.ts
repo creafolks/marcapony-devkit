@@ -182,7 +182,8 @@ Commands
                agency may choose them, package and period (monthly or yearly).
                The whole list is checked before the first account. --dry-run
                shows the packages and prices and opens nothing. Running the
-               same list again opens nothing twice.
+               same list again opens nothing twice. The domain only identifies
+               the row; connect it to the client in the dashboard.
   git-credential
                Git's credential helper, set by app remote add: hands git a
                short-lived password made from your login or the folder's

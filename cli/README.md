@@ -58,6 +58,9 @@ example.com,Example Bakery,Premium,yearly,tr|en
   reaches only the client accounts you reach in the dashboard. Members who
   manage the agency's keys can revoke it there.
 - `domain`, `name` and `locales` (the default language first) are required.
+  `domain` identifies the row when a list is run again. It is not connected to
+  the client; do that in the dashboard.
+- Save the list as UTF-8.
   `package` and `period` (`monthly` or `yearly`) work when Marcapony enabled
   opening clients on a package for your agency.
 - The whole list is checked before the first account opens. A run that stopped

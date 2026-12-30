@@ -148,8 +148,20 @@ export async function runAgencyLogin(options: AgencyLoginOptions) {
       expiresAt: grant.expiresAt,
       storage: store.kind,
     }
-    await store.set(agencySecretKey(record), grant.credential)
-    ;(options.index ?? new AgencyLoginIndex()).save(record)
+    const index = options.index ?? new AgencyLoginIndex()
+    const key = agencySecretKey(record)
+    const previous = index.all().find((item) => agencySecretKey(item) === key)
+    const replaced = previous
+      ? await (previous.storage === store.kind ? store : await agencyStoreOf(previous))?.get(key)
+      : null
+    await store.set(key, grant.credential)
+    index.save(record)
+    if (replaced) {
+      // Nothing on this machine can use the old login any more, so it ends here too.
+      await revokeAgencyLogin(apiRoot, replaced, fetchImpl).catch(() =>
+        log('The earlier login could not be revoked; it can be revoked in the dashboard.'),
+      )
+    }
     log(
       `Logged in as ${grant.user.email ?? grant.user.id} for the agency ${nameOf(grant.agency)}, until ${grant.expiresAt.slice(0, 10)}.`,
     )
@@ -283,11 +295,20 @@ export async function runAgencyClientsCreate(
       exitCode: EXIT.failed,
     })
   }
-  let source: string
+  let bytes: Buffer
   try {
-    source = readFileSync(resolve(options.cwd, options.file), 'utf8')
+    bytes = readFileSync(resolve(options.cwd, options.file))
   } catch {
     throw new CliError(`Cannot read ${options.file}`, { exitCode: EXIT.failed })
+  }
+  let source: string
+  try {
+    source = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    // Spreadsheets often save in a regional encoding, which would open clients under broken names.
+    throw new CliError(`${options.file} is not UTF-8. Save it as "CSV UTF-8" and run this again.`, {
+      exitCode: EXIT.failed,
+    })
   }
   const rows = parseClientList(source)
 
