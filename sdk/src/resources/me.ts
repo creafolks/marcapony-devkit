@@ -3,7 +3,12 @@ import { recordsResource } from './records.js'
 import { create, get, list, remove, replace, unwrap, update, type Transport } from '../transport.js'
 import { ValidationError } from '../errors.js'
 import type {
+  CreateCustomerRequestInput,
+  CreatedCustomerRequest,
   CreateOwnReservationInput,
+  CustomerQuote,
+  CustomerQuoteDetail,
+  CustomerRequest,
   HeldVariantsResult,
   ListSellerProductsParams,
   ProductVariant,
@@ -14,6 +19,7 @@ import type {
   SellerProductInput,
   UpdateSellerProductInput,
   CustomerPass,
+  ListCustomerQuotesParams,
   ListOwnReservationsParams,
   ListParams,
   MeProfile,
@@ -71,6 +77,42 @@ export function meResource(t: Transport) {
         list(t, path`/me/payment-links`, params),
       /** One payment link addressed to the customer. */
       get: (id: string): Promise<OwnPaymentLink> => get(t, path`/me/payment-links/${id}`),
+    },
+    /**
+     * The customer's product requests. The business's team gets each one as a
+     * deal and answers it with a quote. Needs the `deals.own.create` and
+     * `deals.own.read` grants.
+     */
+    deals: {
+      /**
+       * Sends a request: products and quantities, never a price. Every call
+       * opens a new one, so pass an `idempotencyKey` that stays the same for
+       * one request. At most 10 an hour per customer, then `RateLimitError`.
+       */
+      create: (
+        input: CreateCustomerRequestInput,
+        options?: RequestOptions,
+      ): Promise<CreatedCustomerRequest> => create(t, path`/me/deals`, input, options),
+      /**
+       * One page of the customer's requests, newest first: the ones this app
+       * sent, and others whose stage the business shows to customers.
+       */
+      list: (params?: ListParams): Promise<Page<CustomerRequest>> =>
+        list(t, path`/me/deals`, params),
+      /** One of the customer's requests; another customer's id answers 404. */
+      get: (id: string): Promise<CustomerRequest> => get(t, path`/me/deals/${id}`),
+    },
+    /**
+     * The quotes the business sent to the customer, to read only: the customer
+     * accepts and pays in the portal, at `portalPath`. Needs the
+     * `quotes.own.read` grant.
+     */
+    quotes: {
+      /** One page of the customer's quotes, the ones waiting for an answer or a payment first. */
+      list: (params?: ListCustomerQuotesParams): Promise<Page<CustomerQuote>> =>
+        list(t, path`/me/quotes`, params),
+      /** One of the customer's quotes with its lines and totals; another customer's id answers 404. */
+      get: (id: string): Promise<CustomerQuoteDetail> => get(t, path`/me/quotes/${id}`),
     },
     /** Metadata only: entries are linked by the e-mail typed into the form, so the answers are never returned. */
     formSubmissions: {
