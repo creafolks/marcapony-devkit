@@ -10,7 +10,7 @@
     },
     "cli": {
       "name": "marcapony",
-      "version": "0.31.0",
+      "version": "0.31.1",
       "bin": {
         "marcapony": "dist/index.js",
       },
