@@ -4,6 +4,25 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.33.0] - 2026-12-31
+
+### Added
+
+- Product requests of the signed-in customer: `me.deals.create(input, { idempotencyKey })`,
+  `me.deals.list({ page, perPage })` and `me.deals.get(id)`. A request names
+  products and quantities, never a price. At most 10 an hour per customer, then
+  `RateLimitError`. In test mode the input is checked and the whole request
+  comes back with `simulated: true`. Scopes `deals:write` and `deals:read`,
+  grants `deals.own.create` and `deals.own.read`. Types
+  `CreateCustomerRequestInput`, `CreateCustomerRequestItem`, `CustomerRequest`,
+  `CustomerRequestItem` and `CreatedCustomerRequest`.
+- The quotes sent to the signed-in customer, to read only:
+  `me.quotes.list({ page, perPage, status })` and `me.quotes.get(id)`. The
+  customer accepts and pays in the portal, at `portalPath`. Scope `quotes:read`,
+  grant `quotes.own.read`. Types `CustomerQuote`, `CustomerQuoteDetail`,
+  `CustomerQuoteItem`, `CustomerQuoteStatus`, `CustomerQuotePayment` and
+  `ListCustomerQuotesParams`.
+
 ## [0.32.0] - 2026-12-29
 
 ### Added

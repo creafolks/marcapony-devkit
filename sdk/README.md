@@ -148,7 +148,7 @@ await mp.forRequest(request).reservations.updateStatus(id, { status: 'approved' 
 
 | Client                       | Calls                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
+| `forRequest(request).me`     | `profile.get`, `reservations.list/get/create/cancel`, `orders.list/get`, `paymentLinks.list/get`, `deals.list/get/create`, `quotes.list/get`, `formSubmissions.list` (metadata only), `records(name)`, and for a marketplace seller `products.list/get/create/update/variants/setVariants/submit/unpublish/delete` and `media.upload` |
 | `forRequest(request)` member | `reservations.list/get/create/updateStatus`, `availabilityBlocks.list`, `orders.list/get`, `customers.list/get`, `products.*`, `categories.list`, `variantTypes.list` |
 | `forRequest(request).staff`  | `customerPass.verify`, `customers.search`, `customerRecords(customerId)(name).get/list/put` (a staff member of the business, see below) |
 
@@ -532,6 +532,113 @@ const created = await entries.create({ status: 'open', loggedAt: '2026-11-15' })
   the answer carries `simulated: true`.
 - Do not store card data or passwords, and do not copy what the platform
   already holds.
+
+## Product requests and quotes
+
+An app with `"dataAccess": "customer"` can let the signed-in customer ask for
+products and follow the quotes the business sends back. The request reaches the
+business's team as a deal, and the team prices it.
+
+```ts
+const me = mp.forRequest(request).me
+
+const sent = await me.deals.create(
+  {
+    items: [{ productId, variantId, quantity: 40, note: 'Matte finish' }],
+    note: 'Delivery to our Izmir branch, please.',
+    expectedDate: '2027-02-15',
+  },
+  { idempotencyKey: `request-${cartId}` },
+)
+
+const requests = await me.deals.list({ page: 1, perPage: 20 })
+const one = await me.deals.get(sent.id) // one.stageLabel, one.items, one.quotes
+
+const quotes = await me.quotes.list() // open ones first; { status: 'accepted' } narrows it
+const quote = await me.quotes.get(quoteId) // lines and totals
+```
+
+Declare the scopes, and a permission the owner gives to customers on the app's
+page, in `marcapony.json`:
+
+```json
+"apiScopes": [
+  { "scope": "deals:write", "reason": "Sends the customer's request to your team" },
+  "deals:read",
+  "quotes:read"
+],
+"permissions": [
+  { "id": "quotes", "label": "Ask for a quote",
+    "grants": ["deals.own.create", "deals.own.read", "quotes.own.read"] }
+]
+```
+
+| Call                              | Scope         | Grant              |
+| --------------------------------- | ------------- | ------------------ |
+| `me.deals.create`                 | `deals:write` | `deals.own.create` |
+| `me.deals.list`, `me.deals.get`   | `deals:read`  | `deals.own.read`   |
+| `me.quotes.list`, `me.quotes.get` | `quotes:read` | `quotes.own.read`  |
+
+The owner approves `deals:write` on the app's page; the two read scopes are
+granted at deploy, because they reach only the signed-in customer's own data.
+
+**Requests**
+
+- A request never carries a price. It names products, quantities and notes; any
+  other field (a price, a title, a customer) throws `ValidationError`. Do not
+  show the customer a total as if it were agreed: the quote holds the price.
+- Products must be published, and a variant must belong to its product.
+  `ValidationError.fields` names the line, such as `items.0.productId`.
+- Each call opens a new request. Use one `idempotencyKey` per request the
+  customer sends, and a new one when they change it: the same key never opens a
+  second request. It throws `ConflictError` when the request it opened is no
+  longer there.
+- A customer can send 10 requests an hour, counted across the business's apps.
+  Past that `create` throws `RateLimitError` with `retryAfter` null: ask the
+  customer to try again later.
+- `list` holds the requests this app sent, and others whose stage the business
+  shows to customers. `items` and `note` are filled only for a request this
+  customer sent through an app. `stageLabel` is null when the business shows no
+  name for the stage.
+- `quotes` on a request lists the ids and statuses of its quotes, or is null
+  when the app or the customer may not read quotes.
+- In test mode the input is checked as for real and nothing is saved. The answer
+  has every field, a `test_` id and `simulated: true`; reading that id answers
+  404. Reads are real.
+
+**Quotes**
+
+- The customer reviews, accepts and pays a quote in the customer portal, signed
+  in. `portalPath` (`/quotes/<id>`) is the quote's path there: put the address
+  of the business's portal in front of it. The SDK does not know that address,
+  so keep it in a setting of your app. From an app shown inside the portal, open
+  it on a click with `host.openExternal(url)`.
+- The SDK has no public address of a quote and no call that accepts, declines or
+  pays one.
+- `status` is one of:
+
+  | `status`         | Meaning                                                       |
+  | ---------------- | ------------------------------------------------------------- |
+  | `sent`, `viewed` | Open, waiting for the customer's answer                       |
+  | `accepted`       | The customer accepted it                                      |
+  | `converted`      | Accepted, and the business turned it into an order            |
+  | `declined`       | The customer declined it                                      |
+  | `expired`        | `validUntil` passed before it was accepted                    |
+  | `superseded`     | The business is replacing it, or replaced it, with a revision |
+  | `cancelled`      | The business withdrew it                                      |
+
+- Reading a quote through the SDK does not mark it `viewed`.
+- `payment` is `waiting` while the customer can pay in the portal, `paid`,
+  `refunded`, or `none` when there is nothing to pay at the moment.
+- `list` puts the quotes that wait for an answer or a payment first, the one
+  that runs out soonest on top. Keep that order: the list is paginated.
+- Once a quote is `expired`, `declined`, `cancelled` or `superseded`, `get`
+  answers `items: []`; its number, dates and totals stay.
+- A `superseded` quote stays in the list until the new revision is sent.
+  `revisionPending` is true while the business prepares it, and `replacedById`
+  on `get` names the revision that took its place.
+- `taxAmount` is 0 when the business does not show tax on its quotes. Show
+  `total` as it is instead of adding up the parts.
 
 ## Marketplace sellers
 

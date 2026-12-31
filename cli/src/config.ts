@@ -140,7 +140,8 @@ export interface MarcaponyConfig {
    * dashboard. `grants` names platform permissions (customer apps:
    * `reservations.own.read`, `reservations.own.create`, `reservations.own.cancel`,
    * `orders.own.read`, `profile.own.read`, `payment-links.own.read`,
-   * `forms.own.read`, `records.own.read`, `records.own.write`,
+   * `forms.own.read`, `deals.own.read`, `deals.own.create`,
+   * `quotes.own.read`, `records.own.read`, `records.own.write`,
    * `records.shared.read`, and for marketplace sellers `products.own.read`,
    * `products.own.write`, which the owner can only give to a portal role;
    * team tools: `reservations.read`, `reservations.write`, `orders.read`,
