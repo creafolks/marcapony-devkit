@@ -113,8 +113,13 @@ export interface CreateProductInput {
   attributes?: Record<string, unknown>
   metaDescription?: string | null
   displayOrder?: number
-  /** `buy`: the product can be added to the cart; `contact`: visitors ask about it. */
-  ctaMode?: 'buy' | 'contact'
+  /**
+   * What the button on the product's page does. `buy`: the product can be added
+   * to the cart. `contact`: visitors ask about it. `quote`: signed-in customers
+   * ask for a quote; while the account does not take quote requests, the page
+   * shows the contact form.
+   */
+  ctaMode?: 'buy' | 'contact' | 'quote'
 }
 
 /** Every field optional: a field you leave out keeps its value. Send `[]` to clear a list. */
