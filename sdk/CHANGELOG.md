@@ -4,6 +4,15 @@ All notable changes to `marcapony-sdk` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The SDK is 0.x, so a
 minor release may contain breaking changes; each one is listed below.
 
+## [0.34.0] - 2027-01-01
+
+### Added
+
+- `ctaMode: 'quote'` in `CreateProductInput` and `UpdateProductInput`. On the
+  product's page a signed-in customer asks for a quote; while the account does
+  not take quote requests, the page shows the contact form. `'buy'` and
+  `'contact'` work as before.
+
 ## [0.33.0] - 2026-12-31
 
 ### Added
